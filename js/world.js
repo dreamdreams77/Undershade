@@ -12,6 +12,17 @@ export const BOUNDS = { x0: -13.6, x1: 13.6, z0: -7.2, z1: 9.4 };
 export const CUT = [8.4, 11.0, -8.2];   // the side cut: x from, x to, north end
 export const isWater = (x, z) => (z > CANAL[0] && z < CANAL[1]) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]);
 
+// puddles: a 16 m roughness map over the 4 m cobble tile, so the wet patches never visibly repeat
+function wet(m, seed) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const p = fbm(x * .018, y * .018, seed, 4), j = fbm(x * .2, y * .2, seed + 3, 2);
+    let r = .9 - j * .15; if (p > .6) r = .5 + (1 - Math.min(1, (p - .6) * 9)) * .3; if (h2(x, y, seed) > .985) r = .3;
+    const k = (y * N + x) * 4, v = Math.round(r * 255); d.data[k] = v; d.data[k + 1] = v; d.data[k + 2] = v; d.data[k + 3] = 255;
+  }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.25, .25); t.magFilter = THREE.NearestFilter;
+  m.roughnessMap = t; m.roughness = 1; m.metalness = 0; m.envMapIntensity = 1;
+}
 const plankM = () => mat(woodPlanks(48, 48, { pw: 4, len: 48, seed: 17, cols: ['#1a100c', '#2c1c12', '#43291a', '#5c3a24', '#734a2e'] }));
 export function buildWorld(Q) {
   const scene = new THREE.Scene(), MM = mats();
@@ -39,6 +50,7 @@ export function buildWorld(Q) {
   // —— Quays and canal ——
   const cob = mat(cobbles(96, 96, { seed: 4, cols: ['#1b1820', '#302b34', '#47404a', '#5f5660', '#7a6f74'] }));
   const cob2 = mat(cobbles(96, 96, { seed: 9, cell: 6, cols: ['#1a1a22', '#2e2c36', '#45414c', '#5c5763', '#76707a'] }));
+  wet(cob, 11); wet(cob2, 23);
   const stone = mat(rock(96, 96, { seed: 2, cols: ['#121118', '#22202a', '#33303a', '#46424c', '#5b5660', '#726b70'] }));
   const kerb = mat(rock(48, 48, { seed: 7, cols: ['#2a2630', '#3f3a44', '#57505a', '#6e666e', '#8a8086'] }));
   const quay = (z0, z1, m) => {
@@ -233,14 +245,16 @@ export function buildWorld(Q) {
   for (const o of H1) { const hh = house(o); add(hh); hh.userData.windows.forEach(q => { q.material = q.material.clone(); q.material.emissiveIntensity = .0; W.windows.push(q); }); occ([o.x - o.w / 2, 0, o.z - o.d / 2, o.x + o.w / 2, o.h, o.z + o.d / 2]); }
   // a few windows already lit (somebody is home)
   W.windows.forEach((q, i) => { q.userData.lit = [1, 4, 7, 10].includes(i); q.material.emissiveIntensity = q.userData.lit ? 1.6 : .12; });
-  [[-6.6, 2.3, -7.9], [5.8, 2.3, -8.0], [-11.8, 2.3, -7.6], [11.6, 2.3, -7.8]].forEach(([x, y, z]) => { const l = new THREE.PointLight('#ff9a50', 2.2, 4.5, 1.6); l.position.set(x, y, z); scene.add(l); W.winLights.push(l); });
+  [[-6.6, 2.3, -7.9], [5.8, 2.3, -8.0], [-11.8, 2.3, -7.6], [11.6, 2.3, -7.8]].slice(0, Q.mobile ? 2 : 4).forEach(([x, y, z]) => { const l = new THREE.PointLight('#ff9a50', 2.2, 4.5, 1.6); l.position.set(x, y, z); scene.add(l); W.winLights.push(l); });
   // back-row roofs and a clock tower, then a flat far skyline
   [{ x: -9, z: -16, w: 6, d: 5, h: 7, wall: 'wall2', roof: 'roof2' }, { x: 1.5, z: -16.5, w: 6, d: 5, h: 8, wall: 'wall3', roof: 'roof' }, { x: 11, z: -16, w: 6, d: 5, h: 7, wall: 'wall', roof: 'roof3' }]
     .forEach(o => { o.chimney = true; o.windows = [[0, o.h * .6]]; add(house(o)); });
   { const tw = new THREE.Group(); tw.add(box(2.4, 11, 2.4, MM.wall2)); const r = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.2, 4).rotateY(Math.PI / 4), MM.roof2); r.position.y = 12.6; r.castShadow = true; tw.add(r);
     const face = new THREE.Mesh(new THREE.CircleGeometry(.7, 20), new THREE.MeshStandardMaterial({ color: '#e8d6a0', emissive: '#ffcf7a', emissiveIntensity: .6 })); face.position.set(0, 9.2, 1.22); tw.add(face);
     tw.position.set(-3.5, 0, -15.5); add(tw); }
-  scene.add(skyline());
+  scene.add(skyline(-34, '#0c1020', '#151b30', 3, 1));
+  scene.add(skyline(-48, '#141a30', '#1c2440', 9, 1.25));
+  for (const [z, a, y] of [[-21, .5, 0], [-30, .6, 2], [-42, .7, 4]]) { const f = fogCard(a); f.position.set(0, y, z); scene.add(f); W.under.hide.push(f); }
 
   // —— South-bank houses in the foreground (they sit in the blur and frame the scene) ——
   for (const o of [{ x: -10.5, z: 13.2, w: 5, d: 4, h: 3.4, wall: 'wall3', roof: 'roof', ry: Math.PI }, { x: -3.5, z: 13.6, w: 5.4, d: 4, h: 3.0, wall: 'wall', roof: 'roof2', ry: Math.PI }, { x: 5.2, z: 13.3, w: 5, d: 4, h: 3.6, wall: 'wall2', roof: 'roof3', ry: Math.PI }, { x: 12, z: 13.4, w: 5, d: 4, h: 3.2, wall: 'wall', roof: 'roof', ry: Math.PI }])
@@ -250,7 +264,7 @@ export function buildWorld(Q) {
   const R = mulberry(5);
   const bar = (x, z, s = 1) => { const b = barrel(.32 * s, .86 * s); b.position.set(x, 0, z); add(b); occ([x - .28 * s, 0, z - .28 * s, x + .28 * s, .86 * s, z + .28 * s]); };
   const crt = (x, z, s = .7, ry = 0) => { const c = crate(s); c.position.set(x, 0, z); c.rotation.y = ry; add(c); occ([x - s * .5, 0, z - s * .5, x + s * .5, s, z + s * .5]); };
-  bar(-12.4, 8.2); bar(-11.8, 8.7, .9); crt(-12.6, 4.2, .7); bar(-5.5, 8.6); crt(10.8, 8.4, .8, .3); bar(12.2, 7.4); bar(6.2, 8.6, .9);
+  bar(-12.4, 8.2); bar(-11.8, 8.7, .9); crt(-12.6, 4.2, .7); bar(-5.5, 8.6); crt(12.7, 8.75, .7, .3); bar(12.2, 7.4); bar(6.6, 9.05, .8);
   bar(-9.5, -6.6); bar(-8.9, -6.2, .85); crt(-1.5, -6.6, .75); crt(-.8, -6.9, .6, .4); bar(13.0, -6.7); crt(1.6, -6.3, .6);
   // mooring bollards along both quays
   const bolM = new THREE.MeshStandardMaterial({ color: '#1c1a20', roughness: .6, metalness: .4 });
@@ -288,6 +302,54 @@ export function buildWorld(Q) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, .36, .06), [0, 0, 0, 0, 1, 1].map(() => new THREE.MeshStandardMaterial({ map: texOf(P.done()), roughness: .9 }))); b.position.y = 1.3; b.castShadow = true; s.add(b);
     s.position.set(-11.6, 0, 3.4); scene.add(s); }
 
+  // —— Life and small things ——
+  // shop signs hanging from the north houses (pixel boards with a painted mark)
+  const signMark = (kind, bg) => { const P = new PX(16, 12); const B = ramp([hex(bg).map(v => v * .5 | 0), hex(bg).map(v => v * .8 | 0), hex(bg)]);
+    P.fill((x, y) => (x === 0 || y === 0 || x === 15 || y === 11) ? hex('#1a100c') : B(.55 + (h2(x >> 2, y, 2) - .5) * .3, x, y));
+    const ink = '#f0d8a0', put = pts => pts.forEach(([x, y]) => P.set(x, y, ink));
+    if (kind === 'key') put([[4, 5], [5, 4], [5, 6], [6, 5], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5], [11, 6], [9, 6]]);
+    if (kind === 'fish') put([[4, 6], [5, 5], [5, 7], [6, 4], [6, 8], [7, 4], [7, 8], [8, 5], [8, 7], [9, 6], [10, 5], [10, 7], [11, 4], [11, 8], [6, 6]]);
+    if (kind === 'cup') put([[5, 4], [5, 5], [5, 6], [5, 7], [6, 8], [7, 8], [8, 8], [9, 7], [9, 6], [9, 5], [9, 4], [10, 5], [11, 6], [10, 7], [7, 2], [7, 3]]);
+    if (kind === 'lamp') put([[7, 2], [6, 3], [7, 3], [8, 3], [6, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [8, 6], [6, 7], [7, 7], [8, 7], [7, 8]]);
+    return texOf(P.done()); };
+  for (const [x, z, k, bg] of [[-12.6, -8.0, 'cup', '#5a2a2a'], [-3.6, -8.2, 'fish', '#2a4a5a'], [1.2, -7.9, 'key', '#4a3a1a'], [6.9, -8.3, 'lamp', '#3a2a4a']]) {
+    const g = new THREE.Group(); const br = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .7).translate(0, 0, .35), blackIron); g.add(br);
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(.66, .5, .06), new THREE.MeshStandardMaterial({ map: signMark(k, bg), roughness: .8 })); bd.position.set(0, -.32, .62); bd.castShadow = true; g.add(bd);
+    g.position.set(x, 2.95, z); g.rotation.y = Math.PI / 2 * 0; scene.add(g); W.anim.push(t => { bd.rotation.x = Math.sin(t * .9 + x) * .05; }); }
+  // window boxes with flowers under some north windows
+  { const pot = new THREE.MeshStandardMaterial({ color: '#4a2a1c', roughness: .9 }); const leaf = new PX(24, 8);
+    leaf.fill((x, y) => { const v = fbm(x * .5, y * .5, 9); if (y < 3 && v < .55) return null; return h2(x, y, 5) > .82 ? hex(['#e05a7a', '#f2c45a', '#ffffff', '#c86ad8'][(x * 3 + y) % 4]) : ramp(['#0e1c12', '#1c3420', '#2e4e2c', '#4a6e3c'])(v, x, y); });
+    const lt = texOf(leaf.done());
+    W.windows.forEach((q, i) => { if (i % 3 !== 0) return; const wp = q.getWorldPosition(new THREE.Vector3()); if (wp.y > 3) return;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(.9, .16, .22), pot); b.position.set(wp.x, wp.y - .62, wp.z + .14); b.castShadow = true; scene.add(b);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(.95, .32), new THREE.MeshLambertMaterial({ map: lt, alphaTest: .5, side: THREE.DoubleSide })); f.position.set(wp.x, wp.y - .44, wp.z + .2); scene.add(f); }); }
+  // chimney smoke: soft pixel puffs drifting east
+  const chims = H1.filter(o => o.chimney !== false).map(o => new THREE.Vector3(o.x + o.w * .25, o.h + o.w * .45 + 1.25, o.z - o.d * .15));
+  const smoke = particles(Q.mobile ? 36 : 72, (i, t, o) => {
+    const c = chims[i % chims.length], r = mulberry(i * 13 + 5), life = 6 + r() * 3, k = ((t / life + r()) % 1);
+    o.x = c.x + k * 2.6 + Math.sin(t * .7 + i) * .15 * k; o.y = c.y + k * 3.2; o.z = c.z + k * .5; o.s = .12 + k * .35; o.a = Math.sin(k * Math.PI) * .22;
+    o.r = .32; o.g = .34; o.b = .42; }, { soft: 1, blend: THREE.NormalBlending });
+  scene.add(smoke); W.anim.push(t => smoke.userData.update(t)); W.under.hide.push(smoke);
+  // leaves drifting on the canal
+  { const P = new PX(6, 4); P.fill((x, y) => ((x === 0 || x === 5) && (y === 0 || y === 3)) ? null : hex(['#6a4a1a', '#8a5a22', '#a8742c'][(x + y) % 3])); const lt = texOf(P.done());
+    const R2 = mulberry(77);
+    for (let i = 0; i < (Q.mobile ? 6 : 12); i++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.26, .17).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: lt, alphaTest: .5 }));
+      const x0 = -14 + R2() * 28, z0 = -1.6 + R2() * 3.2, sp = .12 + R2() * .18, ph = R2() * 9; scene.add(l); W.under.hide.push(l);
+      W.anim.push(t => { let x = x0 + t * sp; x = ((x + 16) % 32) - 16; l.position.set(x, WATER_Y + .02, z0 + Math.sin(t * .4 + ph) * .25); l.rotation.y = t * .2 + ph; }); } }
+  // stone steps down to the water by the boat
+  { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const st = mesh(new THREE.BoxGeometry(1.4, .16, .3).translate(0, 0, 0), kerb); st.position.set(-11.6, -.1 - i * .16, 1.85 - i * .27); g.add(st); } add(g, true, true); }
+  // ivy on the wall
+  { const P = new PX(24, 48); P.fill((x, y) => { const v = fbm(x * .25, y * .12, 4) + (1 - y / 48) * -.25 + .1; if (v < .52) return null; return ramp(['#0c1a10', '#183020', '#24442a', '#3a6036'])(v * 1.2 - .3, x, y); });
+    const it = texOf(P.done()); for (const z of [3.2, 8.6]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), new THREE.MeshLambertMaterial({ map: it, alphaTest: .5, side: THREE.DoubleSide })); m.rotation.y = -Math.PI / 2; m.position.set(-1.62, 1, z); scene.add(m); } }
+  // a cat on a barrel by the start, who watches you go by
+  { const fr = [0, 1].map(f => { const P = new PX(14, 12), C = ramp(['#1a1418', '#3a2e30', '#6a5652', '#9a8478']);
+      P.fill((x, y) => { const body = ((x - 6) / 5.5) ** 2 + ((y - 8) / 3.6) ** 2 < 1, head = ((x - 10.5) / 2.6) ** 2 + ((y - 4.5) / 2.4) ** 2 < 1, ear = (x === 9 || x === 12) && y === 2;
+        const tail = f ? (x === 1 && y >= 4 && y <= 9) || (x === 2 && y === 3) : (y === 10 && x <= 2) || (x === 0 && y === 9);
+        if (!(body || head || ear || tail)) return null; if (head && (x === 10 || x === 12) && y === 4) return hex('#e8d070'); return C(.3 + (1 - y / 12) * .5, x, y); }); P.outline(.3); return texOf(P.done()); });
+    const cat = new THREE.Mesh(new THREE.PlaneGeometry(.62, .53).translate(0, .26, 0), new THREE.MeshLambertMaterial({ map: fr[0], alphaTest: .5, side: THREE.DoubleSide }));
+    cat.position.set(-12.4, .86, 8.25); cat.castShadow = true; cat.rotation.x = -.35; scene.add(cat); W.cat = cat;
+    W.anim.push(t => { cat.material.map = fr[Math.floor(t * (W.catAlert ? 3 : .8)) % 2]; }); }
+
   // —— Atmosphere: mist sheets over the canal, motes around lamps ——
   const mistU = { t: { value: 0 }, col: { value: new THREE.Color('#6a7aa0') }, k: { value: .09 } };
   const mistM = new THREE.ShaderMaterial({ uniforms: mistU, transparent: true, depthWrite: false, fog: false,
@@ -323,12 +385,18 @@ export function buildWorld(Q) {
 }
 
 // a far skyline of roofs and chimneys, flat pixel billboard
-function skyline() {
-  const W = 300, H = 60, P = new PX(W, H), R = mulberry(3), C = hex('#0c1020'), Cl = hex('#151b30');
+function fogCard(a) {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(30,38,64,0)'); gr.addColorStop(.55, `rgba(34,42,70,${a * .6})`); gr.addColorStop(1, `rgba(40,46,72,${a})`); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(160, 16).translate(0, 8, 0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); m.renderOrder = -2; return m;
+}
+function skyline(z = -34, col = '#0c1020', top = '#151b30', seed = 3, sc = 1) {
+  const W = 300, H = 60, P = new PX(W, H), R = mulberry(seed), C = hex(col), Cl = hex(top);
   let x = 0; while (x < W) { const w = 10 + R() * 16 | 0, h = 14 + R() * 26 | 0, gab = R() > .4; for (let i = 0; i < w; i++) { const top = H - h - (gab ? Math.round(Math.min(i, w - i) * .7) : 0); for (let y = Math.max(0, top); y < H; y++) P.set(x + i, y, y === top ? Cl : C); }
     if (R() > .5) { const cx = x + 2 + R() * (w - 4) | 0; for (let y = H - h - 8; y < H - h; y++) { P.set(cx, y, C); P.set(cx + 1, y, C); } }
     if (R() > .55) { const wx = x + 3 + R() * (w - 6) | 0, wy = H - h + 6 + R() * (h - 12) | 0; P.set(wx, wy, '#c07a38'); P.set(wx + 1, wy, '#c07a38'); }
     x += w; }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(120, 24).translate(0, 12, 0), new THREE.MeshBasicMaterial({ map: texOf(P.done()), transparent: true, alphaTest: .5, fog: false }));
-  m.position.set(0, -2, -34); return m;
+  m.position.set(0, -2, z); m.scale.setScalar(sc); return m;
 }

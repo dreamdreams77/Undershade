@@ -83,6 +83,7 @@ const gradeShader = {
       float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = mix(vec3(l), c.rgb, sat);
       c.rgb = c.rgb * (1. + contrast) / (1. + contrast * c.rgb / (c.rgb + .6));
       // warm dark brown floor instead of black: blacks lift toward the lift colour
+      c.rgb = mix(c.rgb, c.rgb * vec3(.84, .94, 1.2), (1. - smoothstep(0., .35, l)) * .4);   // cool shadows
       c.rgb += lift * .06 * (1. - smoothstep(0., .2, l));
       gl_FragColor = c; }`
 };

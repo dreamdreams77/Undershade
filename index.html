@@ -60,21 +60,43 @@ h1 span{color:var(--rose)}
 .btn:focus-visible,#mute:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1a0e14}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:18px;color:#d8c49a;z-index:20;background:var(--night)}
-@media (max-width:640px){#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:14px}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
+@media (max-width:640px){#pausebtn{right:48px}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:14px}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
 body.touch #toast{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}
 body.touch .kb .k1,body:not(.touch) .kb .k2{display:none}
-body.title-on .hud,body.title-on #keys,body.title-on #pad,body.end-on .hud,body.end-on #pad{display:none}
+body.title-on .hud,body.title-on #keys,body.title-on #pad,body.title-on #pausebtn,body.end-on #pausebtn,body.end-on .hud,body.end-on #pad{display:none}
+#pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:52px;z-index:6;width:40px;height:40px;border:0;background:transparent;color:var(--paper);font:inherit;font-weight:700;font-size:16px;cursor:pointer;opacity:.8}
+#glass{font-size:13px;color:var(--paper);text-shadow:0 2px 0 #000}
+#banner{left:50%;top:26%;transform:translate(-50%,0);font-size:clamp(26px,6vw,44px);font-weight:700;color:var(--paper);text-shadow:0 3px 0 var(--ink),0 0 24px #000;opacity:0;white-space:nowrap;letter-spacing:.02em}
+#banner.on{animation:ban 3.2s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,10px)}15%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
+#cap{left:50%;bottom:12%;transform:translateX(-50%);width:min(640px,88vw);text-align:center;font-size:clamp(17px,4.2vw,24px);color:#f3e2bc;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .6s;z-index:12}
+#cap.on{opacity:1}
+body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;background:#05040a;z-index:11;transition:height .8s ease;pointer-events:none}
+body::before{top:0}body::after{bottom:0}
+body.cine::before,body.cine::after{height:11vh}
+body.cine .hud:not(#cap),body.cine #pad,body.cine #keys,body.cine #pausebtn,body.paused .hud,body.paused #pad{display:none}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
+.menu{display:grid;gap:10px;justify-items:center}
+.menu .btn{margin:0;min-width:260px}
+.btn.alt{background:#2a1a24;color:var(--paper);border-color:#0e070b}
+#pausecard{background:#07050cd9}
+#stats{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;color:#d8c49a;font-size:15px}
+#stats b{display:block;font-size:24px;color:var(--paper)}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
 </style>
 </head>
 <body class="title-on">
 <div id="load">Lighting the lamps…</div>
 <canvas id="c"></canvas>
-<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="sneak"></span></div>
+<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="sneak"></span><span id="glass"></span></div>
+<div class="hud" id="banner"></div>
+<div class="hud" id="cap"></div>
 <div class="hud" id="goal">Light the great lamp across the canal</div>
 <div class="hud" id="hint"></div>
 <div class="hud" id="toast"></div>
 <button id="mute" aria-label="Sound on or off">♪</button>
+<button id="pausebtn" aria-label="Pause">II</button>
 <div id="pad"><div id="stick"><div id="knob"></div></div>
   <button id="sink" aria-label="Sink or rise"><b>Sink</b></button>
   <button id="act" aria-label="Act"><b>Act</b></button></div>
@@ -82,12 +104,19 @@ body.title-on .hud,body.title-on #keys,body.title-on #pad,body.end-on .hud,body.
 <div class="card" id="title"><div>
   <h1>Under<span>shade</span></h1>
   <p>Wick carries the last lit lantern through a foggy canal town. Every lamp you light throws real shadows, and in the underside those shadows are solid ground.</p>
-  <button class="btn" id="begin">Begin</button>
+  <div class="row"><button class="btn" id="continue" hidden>Continue</button><button class="btn" id="begin">Begin</button></div>
   <small class="kb"><span class="k1">Keyboard: WASD or arrows to move, E to act, Q to sink and rise.</span><span class="k2">Drag on the left side to walk. Use the buttons on the right to act and to sink.</span></small>
+</div></div>
+<div class="card" id="pausecard"><div>
+  <h2>Paused</h2>
+  <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
+  <button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button></div>
+  <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="end"><div>
   <h1>The canal<br>is <span>lit</span></h1>
-  <p>That's the end of this first slice of Undershade.</p>
+  <p>The town wakes, window by window. That's the end of this slice of Undershade.</p>
+  <div id="stats"></div>
   <button class="btn" id="again">Play again</button>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>

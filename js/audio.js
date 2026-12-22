@@ -54,6 +54,8 @@ export class Sfx {
     if (name === 'snuff') { const bp = this.noise(t, .45, 600, .8, .35); bp.frequency.exponentialRampToValueAtTime(150, t + .4); this.tone(110, t, .4, .05, 'sine'); }
     if (name === 'hit') { const o = this.tone(180, t, .5, .14, 'square', false); o.frequency.exponentialRampToValueAtTime(60, t + .4); this.noise(t, .3, 400, 1, .3); }
     if (name === 'spotted') { this.tone(880, t, .18, .08, 'square', false); this.tone(1174.7, t + .1, .3, .07, 'square', false); }
+    if (name === 'glass') { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, t + i * .06, .9, .035, 'triangle')); }
+    if (name === 'oil') { for (let i = 0; i < 3; i++) { const o = this.tone(220 + i * 40, t + i * .09, .12, .06, 'sine', false); o.frequency.exponentialRampToValueAtTime(420 + i * 60, t + i * .09 + .1); } }
     if (name === 'win') { [523.3, 659.3, 784, 1046.5, 1318.5, 1568].forEach((f, i) => this.tone(f, t + i * .16, 3.5, .05, 'triangle')); this.tone(130.8, t, 5, .08, 'sine'); }
   }
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : .8; return this.muted; }
