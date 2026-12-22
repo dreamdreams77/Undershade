@@ -12,7 +12,7 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 | Act (light, take, hang, lower) | E / Space | ACT |
 | Sink / rise | Q | SINK / RISE |
 | Change lantern glass (once you have rose glass) | G | GLASS |
-| Pause | Esc / P | II button |
+| Pause (map, gentle mode, vibration) | Esc / P | II button |
 
 ## How it's built
 

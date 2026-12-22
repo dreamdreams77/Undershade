@@ -25,6 +25,9 @@ export function makeSnuffer(tex, em, scene, opt) {
   // the "!" when he spots you
   const bang = new THREE.Sprite(new THREE.SpriteMaterial({ map: pixelTex(['.rr.', '.rr.', '.rr.', '.rr.', '.rr.', '....', '.rr.', '.rr.'], { r: '#ff5a4a' }), depthTest: false, fog: false, transparent: true }));
   bang.scale.set(.32, .64, 1); bang.position.y = 2.6; bang.visible = false; bang.renderOrder = 40; root.add(bang);
+  // suspicion: a question mark that fills from the bottom before he really sees you
+  const qm = new THREE.Sprite(new THREE.SpriteMaterial({ map: pixelTex(['.yyy.', 'y...y', '....y', '...y.', '..y..', '..y..', '.....', '..y..'], { y: '#ffd86a' }), depthTest: false, fog: false, transparent: true }));
+  qm.scale.set(.4, .64, 1); qm.position.y = 2.6; qm.visible = false; qm.renderOrder = 40; root.add(qm);
   // the view cone, drawn on the ground in a faint world-anchored dither
   const cu = { col: { value: new THREE.Color('#9fc4ff') }, a: { value: .22 }, rIn: { value: 2 }, t: { value: 0 } };
   const cone = new THREE.Mesh(new THREE.CircleGeometry(SEE_LIT, 24, -CONE, CONE * 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -37,7 +40,7 @@ export function makeSnuffer(tex, em, scene, opt) {
         if (on < .5) discard; gl_FragColor = vec4(col, a); }` }));
   cone.position.y = .04; cone.renderOrder = 4; scene.add(cone);
   const uv = geo.attributes.uv;
-  const N = { root, sprite, cone, bang, state: 'patrol', leg: 1, wait: 0, t: 0, fx: 1, fz: 0, flip: false, frame: -1, timer: 0, lastSeen: new THREE.Vector3(), speed: 1.2 };
+  const N = { root, sprite, cone, bang, qm, sus: 0, state: 'patrol', leg: 1, wait: 0, t: 0, fx: 1, fz: 0, flip: false, frame: -1, timer: 0, lastSeen: new THREE.Vector3(), speed: 1.2 };
   N.route = opt.route.map(([x, z]) => new THREE.Vector3(x, 0, z)); N.snuffs = opt.snuffs; N.waits = opt.waits || [2.6, .8];
   root.position.copy(N.route[0]);
   N.setFrame = (col, row, flip) => {
@@ -45,13 +48,18 @@ export function makeSnuffer(tex, em, scene, opt) {
     uv.setXY(0, a, v1); uv.setXY(1, b, v1); uv.setXY(2, a, v0); uv.setXY(3, b, v0); uv.needsUpdate = true;
   };
   N.setUnder = on => { sprite.material = on ? umat : m; cone.visible = !on; };
-  N.reset = () => { root.position.copy(N.route[0]); N.leg = 1; N.did = false; N.state = 'patrol'; N.wait = 1; bang.visible = false; };
+  N.reset = () => { root.position.copy(N.route[0]); N.leg = 1; N.did = false; N.state = 'patrol'; N.wait = 1; bang.visible = false; N.sus = 0; };
   // ctx: { dt, wick(Vector3), seen(): boolean, walk(x,z): boolean, lampC, snuff(L), catchWick(), under }
   N.update = ctx => {
     const dt = ctx.dt, p = root.position; N.t += dt; cu.t.value = N.t;
     let mx = 0, mz = 0, sp = 0, snuffing = false;
     const toward = (q, s) => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .05) return d; mx = dx / d; mz = dz / d; sp = s; return d; };
-    const sees = ctx.seen();
+    const seen = ctx.seen();
+    // in patrol and on the way back he only grows suspicious; a full meter (faster when you're close or lit) is a sighting
+    const calm = N.state === 'patrol' || N.state === 'return' || N.state === 'search';
+    if (calm) { if (seen) { const d = Math.hypot(ctx.wick.x - p.x, ctx.wick.z - p.z); N.sus += dt * (ctx.susRate || 1) * (1.4 + 2.6 / (d + .6)) * (N.state === 'search' ? 2 : 1); } else N.sus = Math.max(0, N.sus - dt * .45); }
+    const sees = calm ? N.sus >= 1 : seen;
+    if (calm && seen && N.sus > .15 && N.state !== 'search') { const dx = ctx.wick.x - p.x, dz = ctx.wick.z - p.z, d = Math.hypot(dx, dz) || 1; N.fx += (dx / d - N.fx) * Math.min(1, dt * 2); N.fz += (dz / d - N.fz) * Math.min(1, dt * 2); }
     if (N.state === 'patrol') {
       if (N.wait > 0) { N.wait -= dt; if (N.leg === 0) { N.fx = Math.cos(N.t * 1.3) > 0 ? 1 : -.2; N.fz = -.4 + .6 * Math.sin(N.t * .9); } }
       else {
@@ -60,7 +68,7 @@ export function makeSnuffer(tex, em, scene, opt) {
         const L = N.snuffs.find(L => L.on && !L.carried && Math.hypot(L.group.position.x - p.x, L.group.position.z - p.z) < 1.35);
         if (L) { N.state = 'snuff'; N.timer = 0; N.target = L; const dx = L.group.position.x - p.x, dz = L.group.position.z - p.z, dd = Math.hypot(dx, dz) || 1; N.fx = dx / dd; N.fz = dz / dd; sp = 0; }
       }
-      if (sees) { N.state = 'alert'; N.timer = .55; ctx.spotted(); }
+      if (sees) { N.state = 'alert'; N.timer = .55; N.sus = 0; ctx.spotted(); }
     } else if (N.state === 'snuff') {
       N.timer += dt; snuffing = true;
       if (N.timer > .7 && !N.did) { N.did = true; ctx.snuff(N.target, N); }
@@ -72,15 +80,15 @@ export function makeSnuffer(tex, em, scene, opt) {
       if (sees) { N.lastSeen.copy(ctx.wick); N.timer = 0; } else N.timer += dt;
       const d = toward(N.lastSeen, 2.5);
       if (sees && Math.hypot(ctx.wick.x - p.x, ctx.wick.z - p.z) < .75) { ctx.catchWick(); N.state = 'return'; N.wait = 1; }
-      else if (N.timer > 1.6 || (d < .2 && !sees)) { N.state = 'search'; N.timer = 0; }
+      else if (N.timer > 1.6 || (d < .2 && !sees)) { N.state = 'search'; N.timer = 0; N.sus = .55; }
     } else if (N.state === 'search') {
       N.timer += dt; N.fx = Math.cos(N.t * 2.2); N.fz = Math.sin(N.t * 2.2) * .6;
-      if (sees) { N.state = 'alert'; N.timer = .3; ctx.spotted(); }
+      if (sees) { N.state = 'alert'; N.timer = .3; N.sus = 0; ctx.spotted(); }
       else if (N.timer > 2) N.state = 'return';
     } else if (N.state === 'return') {
       if (N.wait > 0) N.wait -= dt;
       else { const q = N.route[N.leg]; const d = toward(q, N.speed * 1.2); if (d < .15) { N.state = 'patrol'; N.wait = .4; } }
-      if (sees && N.wait <= 0) { N.state = 'alert'; N.timer = .4; ctx.spotted(); }
+      if (sees && N.wait <= 0) { N.state = 'alert'; N.timer = .4; N.sus = 0; ctx.spotted(); }
     }
     if (sp > 0) {
       const nx = p.x + mx * sp * dt, nz = p.z + mz * sp * dt;
@@ -91,6 +99,7 @@ export function makeSnuffer(tex, em, scene, opt) {
     const row = Math.abs(N.fx) > Math.abs(N.fz) * 1.1 ? 2 : N.fz > 0 ? 0 : 1; if (row === 2) N.flip = N.fx > 0;
     let col = sp > 0 ? 2 + (Math.floor(N.t * (sp > 2 ? 9 : 6)) % 6) : 0; if (snuffing) col = N.timer > .45 ? 9 : 8;
     if (col !== N.frame || row !== N._row || N.flip !== N._flip) { N.setFrame(col, row, N.flip); N.frame = col; N._row = row; N._flip = N.flip; }
+    qm.visible = N.sus > .05 && (N.state === 'patrol' || N.state === 'return' || N.state === 'search'); if (qm.visible) { const k = Math.min(1, N.sus); qm.scale.set(.4 * (.6 + .4 * k), .64 * (.6 + .4 * k), 1); qm.material.opacity = .35 + .65 * k; }
     bang.visible = N.state === 'alert' || N.state === 'chase'; bang.material.opacity = .6 + .4 * Math.sin(N.t * 20);
     cone.position.set(p.x, .04, p.z); cone.rotation.y = Math.atan2(-N.fz, N.fx);
     const hot = N.state === 'alert' || N.state === 'chase';

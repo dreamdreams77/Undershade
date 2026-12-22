@@ -78,6 +78,7 @@ export class Sfx {
     if (name === 'spotted') { this.tone(880, t, .18, .08, 'square', false); this.tone(1174.7, t + .1, .3, .07, 'square', false); }
     if (name === 'glass') { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, t + i * .06, .9, .035, 'triangle')); }
     if (name === 'oil') { for (let i = 0; i < 3; i++) { const o = this.tone(220 + i * 40, t + i * .09, .12, .06, 'sine', false); o.frequency.exponentialRampToValueAtTime(420 + i * 60, t + i * .09 + .1); } }
+    if (name === 'sus') { const o = this.tone(330, t, .5, .04, 'triangle'); o.frequency.linearRampToValueAtTime(392, t + .3); }
     if (name === 'page') { const bp = this.noise(t, .25, 4000, .6, .12); bp.frequency.exponentialRampToValueAtTime(1500, t + .2); }
     if (name === 'talk') { [659.3, 784].forEach((f, i) => this.tone(f, t + i * .08, .4, .03, 'triangle')); }
     if (name === 'swap') { this.tone(2093, t, .5, .04, 'triangle'); this.tone(2637, t + .05, .6, .03, 'triangle'); this.noise(t, .06, 6000, 2, .05); }

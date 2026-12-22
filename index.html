@@ -83,9 +83,9 @@ h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
 #pausecard{background:#07050cd9}
 #stats{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;color:#d8c49a;font-size:15px}
 #stats b{display:block;font-size:24px;color:var(--paper)}
-#glassbtn{position:fixed;z-index:6;right:calc(30px + env(safe-area-inset-right));bottom:calc(136px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:12px;border:3px solid #1a0e14;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:linear-gradient(135deg,#ffb060 0 50%,#ff6aa8 50%);box-shadow:0 4px 0 #0c0509;display:none;touch-action:none;pointer-events:auto}
+#glassbtn{position:fixed;z-index:6;right:calc(28px + env(safe-area-inset-right));bottom:calc(140px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:14px;border:3px solid #1a0e14;font:inherit;font-size:15px;line-height:1.05;font-weight:700;color:var(--ink);background:linear-gradient(135deg,#ffb060 0 50%,#ff6aa8 50%);box-shadow:0 4px 0 #0c0509;display:none;touch-action:none;pointer-events:auto}
 #glassbtn.rose{background:linear-gradient(135deg,#ff6aa8 0 50%,#ffb060 50%)}
-body.touch.hasrose #glassbtn{display:grid;place-items:center}
+body.touch.hasrose #glassbtn{display:grid;place-content:center;justify-items:center}#glassbtn small{display:block;font-size:11px;font-weight:600;opacity:.85}#glassbtn.down{transform:translateY(3px)}
 #lens{font-size:13px;font-weight:700;padding:1px 7px;border-radius:3px;background:#ffb060;color:var(--ink);display:none}
 #lens.rose{background:#ff6aa8}body.hasrose #lens{display:inline-block}
 body.under.rose{--paper:#f6b4ca}
@@ -103,6 +103,8 @@ body.under.rose{--paper:#f6b4ca}
 .up:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
 #mapcard{background:#07050ce6}.mapwrap{width:min(920px,96vw);text-align:center}#map{position:static;inset:auto;width:100%;height:auto;margin:0 auto 4px;aspect-ratio:860/336;display:block;image-rendering:pixelated;border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14;background:#140e18}
 #mapinfo{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:12px 0 0;color:#d8c49a;font-size:14px}#mapinfo b{color:var(--paper)}
+@media (max-height:560px){.menu{grid-template-columns:1fr 1fr;width:min(620px,92vw)}.menu .btn{min-width:0;width:100%;min-height:44px;padding:8px 14px;font-size:16px}.card h2{margin-bottom:8px}}
+.card{overflow:auto}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
 </style>
 </head>
@@ -120,7 +122,7 @@ body.under.rose{--paper:#f6b4ca}
 <div id="pad"><div id="stick"><div id="knob"></div></div>
   <button id="sink" aria-label="Sink or rise"><b>Sink</b></button>
   <button id="act" aria-label="Act"><b>Act</b></button>
-  <button id="glassbtn" aria-label="Change lantern glass">Glass</button></div>
+  <button id="glassbtn" aria-label="Change lantern glass"><b>Glass</b><small>amber</small></button></div>
 <div id="keys">Move <kbd>WASD</kbd> · Act <kbd>E</kbd> · Sink / Rise <kbd>Q</kbd><span id="gkey" hidden> · Glass <kbd>G</kbd></span></div>
 <div class="card" id="title"><div>
   <h1>Under<span>shade</span></h1>
@@ -131,7 +133,7 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="pausecard"><div>
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
-  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button></div>
+  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button><button class="btn alt" id="gentle">Gentle mode: off</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="story"><div class="parch"><b class="who" id="storywho"></b><div id="storytxt"></div><button class="btn" id="storyok">Go on</button></div></div>
@@ -142,7 +144,7 @@ body.under.rose{--paper:#f6b4ca}
   <h1>The Bell<br><span>speaks</span></h1>
   <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
   <div id="stats"></div>
-  <button class="btn" id="again">Play again</button>
+  <div class="row"><button class="btn" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module" src="./js/main.js"></script>
