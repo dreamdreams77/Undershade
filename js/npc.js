@@ -1,0 +1,109 @@
+// The Snuffer: the night warden who walks the north quay putting lamps out. He sees far into lamplight, but in shadow
+// only as far as your own lantern glows, so a dimmer lantern is harder to spot and closer to going out.
+import * as THREE from 'three';
+import { spriteUnderMat } from './under.js';
+
+const FW = 48, FH = 56, COLS = 10, ROWS = 3, FOOT = 51, SPX = 1 / 25;
+export const SEE_LIT = 5.6, CONE = .7;   // range into lamplight, half-angle of the view cone
+
+function pixelTex(rows, pal) {
+  const h = rows.length, w = rows[0].length, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export function makeSnuffer(tex, em, scene, under) {
+  for (const t of [tex, em]) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; }
+  const w = FW * SPX, h = FH * SPX, geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2 - (FH - FOOT) * SPX, 0);
+  const m = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: em, emissive: new THREE.Color('#d8f6ff'), emissiveIntensity: 3, alphaTest: .5, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .16;'); };
+  const sprite = new THREE.Mesh(geo, m); sprite.castShadow = true; sprite.rotation.x = -.38; sprite.scale.y = 1.08;
+  sprite.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5, side: THREE.DoubleSide });
+  sprite.customDistanceMaterial = new THREE.MeshDistanceMaterial({ map: tex, alphaTest: .5, side: THREE.DoubleSide });
+  const umat = spriteUnderMat(tex, em, new THREE.Vector2(1 / (FW * COLS), 1 / (FH * ROWS)));
+  const root = new THREE.Group(); root.add(sprite); scene.add(root);
+  // the "!" when he spots you
+  const bang = new THREE.Sprite(new THREE.SpriteMaterial({ map: pixelTex(['.rr.', '.rr.', '.rr.', '.rr.', '.rr.', '....', '.rr.', '.rr.'], { r: '#ff5a4a' }), depthTest: false, fog: false, transparent: true }));
+  bang.scale.set(.32, .64, 1); bang.position.y = 2.6; bang.visible = false; bang.renderOrder = 40; root.add(bang);
+  // the view cone, drawn on the ground in a faint world-anchored dither
+  const cu = { col: { value: new THREE.Color('#9fc4ff') }, a: { value: .22 }, rIn: { value: 2 }, t: { value: 0 } };
+  const cone = new THREE.Mesh(new THREE.CircleGeometry(SEE_LIT, 24, -CONE, CONE * 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: cu, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vW; varying vec2 vL; void main(){ vL = position.xz; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vW; varying vec2 vL; uniform vec3 col; uniform float a, rIn, t;
+      float bayer(vec2 p){ int x = int(mod(p.x, 4.)), y = int(mod(p.y, 4.)); float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (B[y*4+x] + .5) / 16.; }
+      void main(){ float r = length(vL); float k = (r < rIn ? 1. : .45) * (1. - smoothstep(${(SEE_LIT * .7).toFixed(2)}, ${SEE_LIT.toFixed(2)}, r));
+        vec2 c = floor(vW.xz * 12.); float on = step(bayer(c), k * .42 + .05 * sin(r * 3. - t * 4.));
+        if (on < .5) discard; gl_FragColor = vec4(col, a); }` }));
+  cone.position.y = .04; cone.renderOrder = 4; scene.add(cone);
+  const uv = geo.attributes.uv;
+  const N = { root, sprite, cone, bang, state: 'patrol', leg: 1, wait: 0, t: 0, fx: 1, fz: 0, flip: false, frame: -1, timer: 0, lastSeen: new THREE.Vector3(), speed: 1.2 };
+  N.route = [new THREE.Vector3(-5.6, 0, -5.0), new THREE.Vector3(4.05, 0, -5.0)];
+  root.position.copy(N.route[0]);
+  N.setFrame = (col, row, flip) => {
+    const e = .0004, u0 = col / COLS + e, u1 = (col + 1) / COLS - e, v1 = 1 - row / ROWS - e, v0 = 1 - (row + 1) / ROWS + e, a = flip ? u1 : u0, b = flip ? u0 : u1;
+    uv.setXY(0, a, v1); uv.setXY(1, b, v1); uv.setXY(2, a, v0); uv.setXY(3, b, v0); uv.needsUpdate = true;
+  };
+  N.setUnder = on => { sprite.material = on ? umat : m; cone.visible = !on; };
+  N.reset = () => { root.position.copy(N.route[0]); N.leg = 1; N.state = 'patrol'; N.wait = 1; bang.visible = false; };
+  // ctx: { dt, wick(Vector3), seen(): boolean, walk(x,z): boolean, lampC, snuff(L), catchWick(), under }
+  N.update = ctx => {
+    const dt = ctx.dt, p = root.position; N.t += dt; cu.t.value = N.t;
+    let mx = 0, mz = 0, sp = 0, snuffing = false;
+    const toward = (q, s) => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .05) return d; mx = dx / d; mz = dz / d; sp = s; return d; };
+    const sees = ctx.seen();
+    if (N.state === 'patrol') {
+      if (N.wait > 0) { N.wait -= dt; if (N.leg === 0) { N.fx = Math.cos(N.t * 1.3) > 0 ? 1 : -.2; N.fz = -.4 + .6 * Math.sin(N.t * .9); } }
+      else {
+        const q = N.route[N.leg], d = toward(q, N.speed);
+        if (d < .1) {
+          if (N.leg === 1 && ctx.lampC.on) { N.state = 'snuff'; N.timer = 0; N.fx = 1; N.fz = .3; }
+          else { N.leg = 1 - N.leg; N.wait = N.leg === 1 ? 2.6 : .8; }
+        }
+      }
+      if (sees) { N.state = 'alert'; N.timer = .55; ctx.spotted(); }
+    } else if (N.state === 'snuff') {
+      N.timer += dt; snuffing = true;
+      if (N.timer > .7 && !N.did) { N.did = true; ctx.snuff(ctx.lampC); }
+      if (N.timer > 1.5) { N.did = false; N.state = 'patrol'; N.leg = 0; N.wait = .6; }
+    } else if (N.state === 'alert') {
+      N.timer -= dt; const dx = ctx.wick.x - p.x, dz = ctx.wick.z - p.z, d = Math.hypot(dx, dz) || 1; N.fx = dx / d; N.fz = dz / d;
+      if (N.timer <= 0) { N.state = 'chase'; N.timer = 0; N.lastSeen.copy(ctx.wick); }
+    } else if (N.state === 'chase') {
+      if (sees) { N.lastSeen.copy(ctx.wick); N.timer = 0; } else N.timer += dt;
+      const d = toward(N.lastSeen, 2.5);
+      if (sees && Math.hypot(ctx.wick.x - p.x, ctx.wick.z - p.z) < .75) { ctx.catchWick(); N.state = 'return'; N.wait = 1; }
+      else if (N.timer > 1.6 || (d < .2 && !sees)) { N.state = 'search'; N.timer = 0; }
+    } else if (N.state === 'search') {
+      N.timer += dt; N.fx = Math.cos(N.t * 2.2); N.fz = Math.sin(N.t * 2.2) * .6;
+      if (sees) { N.state = 'alert'; N.timer = .3; ctx.spotted(); }
+      else if (N.timer > 2) N.state = 'return';
+    } else if (N.state === 'return') {
+      if (N.wait > 0) N.wait -= dt;
+      else { const q = N.route[N.leg]; const d = toward(q, N.speed * 1.2); if (d < .15) { N.state = 'patrol'; N.wait = .4; } }
+      if (sees && N.wait <= 0) { N.state = 'alert'; N.timer = .4; ctx.spotted(); }
+    }
+    if (sp > 0) {
+      const nx = p.x + mx * sp * dt, nz = p.z + mz * sp * dt;
+      if (ctx.walk(nx, p.z)) p.x = nx; if (ctx.walk(p.x, nz)) p.z = nz;
+      N.fx = mx; N.fz = mz;
+    }
+    // animation: 6 frames a second
+    const row = Math.abs(N.fx) > Math.abs(N.fz) * 1.1 ? 2 : N.fz > 0 ? 0 : 1; if (row === 2) N.flip = N.fx > 0;
+    let col = sp > 0 ? 2 + (Math.floor(N.t * (sp > 2 ? 9 : 6)) % 6) : 0; if (snuffing) col = N.timer > .45 ? 9 : 8;
+    if (col !== N.frame || row !== N._row || N.flip !== N._flip) { N.setFrame(col, row, N.flip); N.frame = col; N._row = row; N._flip = N.flip; }
+    bang.visible = N.state === 'alert' || N.state === 'chase'; bang.material.opacity = .6 + .4 * Math.sin(N.t * 20);
+    cone.position.set(p.x, .04, p.z); cone.rotation.y = Math.atan2(-N.fz, N.fx);
+    const hot = N.state === 'alert' || N.state === 'chase';
+    cu.col.value.set(hot ? '#ff6a5a' : '#9fc4ff'); cu.a.value = hot ? .3 : .14; cu.rIn.value = ctx.darkRange;
+  };
+  N.setFrame(0, 0, false);
+  return N;
+}
+
+// can the warden see Wick? (pure geometry; main decides light and line of sight)
+export function inCone(N, q, range) {
+  const p = N.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+  if (d > range) return false; if (d < .6) return true;
+  const fl = Math.hypot(N.fx, N.fz) || 1; return (dx * N.fx + dz * N.fz) / (d * fl) > Math.cos(CONE);
+}

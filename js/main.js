@@ -1,0 +1,323 @@
+// Undershade, first playable slice: one canal at night, three lamps, two ways across.
+import * as THREE from 'three';
+import { makePost } from './post.js';
+import { buildWorld, BOUNDS, WATER_Y, CUT } from './world.js';
+import { makeSnuffer, inCone, SEE_LIT } from './npc.js';
+import { Underside, INK } from './under.js';
+import { makeWick } from './wick.js';
+import { Input } from './input.js';
+import { Sfx } from './audio.js';
+
+const QS = new URLSearchParams(location.search);
+const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || QS.has('mobile');
+const CFG = { mobile: MOBILE };
+const $ = id => document.getElementById(id);
+const ui = { stickBase: $('stick'), stickKnob: $('knob'), btnAct: $('act'), btnSink: $('sink'), hint: $('hint'), goal: $('goal'), oil: $('oilfill'), oilBox: $('oil'), title: $('title'), end: $('end'), toast: $('toast'), load: $('load'), sneak: $('sneak') };
+document.body.classList.toggle('touch', MOBILE);
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', canvas: $('c') });
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+renderer.localClippingEnabled = true;
+const camera = new THREE.PerspectiveCamera(30, 1, .5, 240);
+
+const W = buildWorld(CFG), G = W.grid, LA = W.lamps.A, LB = W.lamps.B, LC = W.lamps.C, LG = W.lamps.G, LAMPS = [LA, LB, LC, LG];
+const loader = new THREE.TextureLoader();
+const [tex, em, stex, sem] = await Promise.all(['wick.png', 'wick_em.png', 'snuffer.png', 'snuffer_em.png'].map(u => loader.loadAsync(u)));
+const wick = makeWick(tex, em); W.scene.add(wick.root);
+const N = makeSnuffer(stex, sem, W.scene); W.under.hide.push(N.cone);
+if (QS.has("dbg")) window.__dbg = 1;
+// a ring of paper light at Wick's feet when the shadow under them will hold
+const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .44, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#efcf96', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+ring.position.y = .03; ring.renderOrder = 6; wick.root.add(ring);
+const U = new Underside(W, new Set([wick.root, wick.sprite, ...wick.sprite.children, N.root, N.sprite, N.bang]));
+const input = new Input($('c'), ui), sfx = new Sfx();
+const posts = [[LA.group.position.x, LA.group.position.z], [LG.group.position.x, LG.group.position.z], [LC.group.position.x, LC.group.position.z], [-11.6, 3.4], ...W.hooks.map(h => [h.group.position.x, h.group.position.z])].map(([x, z]) => ({ x, z, r: .18 }));
+
+// —— Rendering size: phones render fewer pixels and fewer blur taps; slow devices step down further ——
+let scale = +(QS.get('scale') || (MOBILE ? Math.min(devicePixelRatio, 1.6) : Math.min(devicePixelRatio, 2)));
+let post = null;
+function resize() {
+  const w = innerWidth, h = innerHeight, Wp = Math.max(2, Math.round(w * scale)), Hp = Math.max(2, Math.round(h * scale));
+  renderer.setSize(Wp, Hp, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!post) post = makePost(renderer, W.scene, camera, Wp, Hp, { taps: MOBILE ? 28 : 64, msaa: MOBILE ? 2 : 4 }); else post.setSize(Wp, Hp);
+  post.dof.scale = Hp / 1080;
+}
+resize(); addEventListener('resize', resize);
+
+// —— State ——
+const START = new THREE.Vector3(-10.6, 0, 6.6);
+const S = { inv: 0, check: null, metC: false, pulley: null, mode: 'title', oil: 1, carry: null, k: 0, t: 0, sinkFrom: new THREE.Vector3(), seenUnder: false, crossed: false, wt: 0, toastT: 0, hintTxt: '', intro: 0 };
+wick.root.position.copy(START); S.check = START.clone();
+const camT = new THREE.Vector3(-6, .8, 3), camP = new THREE.Vector3();
+let camDist = 20, camExtra = 1.6;
+
+function walkable(x, z, under) {
+  if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return false;
+  if (under) return G.isShadow(x, z);
+  return G.isLand(x, z);
+}
+const inPost = (x, z) => posts.some(c => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
+const R0 = .2;
+const free = (x, z, u) => walkable(x, z, u) && walkable(x + R0, z, u) && walkable(x - R0, z, u) && walkable(x, z + R0, u) && walkable(x, z - R0, u);
+function tryMove(p, dx, dz, u) {
+  const stuck = !free(p.x, p.z, u);
+  const ok = (x, z) => free(x, z, u) || (stuck && walkable(x, z, u));
+  if (ok(p.x + dx, p.z)) p.x += dx; else if (Math.abs(dx) > 1e-4) { for (const s of [1, -1]) if (ok(p.x + dx * .7, p.z + s * Math.abs(dx) * .7)) { p.x += dx * .7; p.z += s * Math.abs(dx) * .7; break; } }
+  if (ok(p.x, p.z + dz)) p.z += dz; else if (Math.abs(dz) > 1e-4) { for (const s of [1, -1]) if (ok(p.x + s * Math.abs(dz) * .7, p.z + dz * .7)) { p.z += dz * .7; p.x += s * Math.abs(dz) * .7; break; } }
+  if (!u) for (const c of posts) {   // posts are round: slide around them
+    const ex = p.x - c.x, ez = p.z - c.z, d = Math.hypot(ex, ez), m = c.r + R0;
+    if (d < m) { const k = (m - d) / (d || 1); const nx = p.x + ex * k, nz = p.z + ez * k; if (walkable(nx, nz, u)) { p.x = nx; p.z = nz; } }
+  }
+}
+const canSink = () => !S.carry && G.isShadow(wick.root.position.x, wick.root.position.z);
+const canRise = () => walkable(wick.root.position.x, wick.root.position.z, false) && !inPost(wick.root.position.x, wick.root.position.z);
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function actTarget() {
+  const p = wick.root.position; let best = null, bd = 1.45;
+  const c = (d, o) => { if (d < bd) { bd = d; best = o; } };
+  if (S.carry) { for (const h of W.hooks) if (!h.lamp) c(flat(p, h.pos), { kind: 'hang', h }); return best; }
+  for (const L of LAMPS) {
+    const d = flat(p, L.group.position) - .15;
+    if (!L.on) c(d, { kind: 'light', L }); else if (L === LB) c(d, { kind: 'take', L }); else if (L === LC && !S.pulley) c(d, { kind: L.lowered ? 'raise' : 'lower', L });
+  }
+  c(flat(p, W.gate) - .55, { kind: 'gate' });
+  return best;
+}
+const LABEL = { light: 'Light', take: 'Take', hang: 'Hang', gate: 'Gate', lower: 'Lower', raise: 'Raise' };
+function pulley(L, low) { S.pulley = { L, from: L.h, to: low ? L.low : L.high, t: 0, low }; sfx.play('crank'); }
+
+function toast(msg, dur = 3) { ui.toast.textContent = msg; ui.toast.classList.add('on'); S.toastT = dur; }
+function doAct() {
+  const a = actTarget(); if (!a) { if (S.carry) toast('Hang the lamp on one of the iron hooks.'); return; }
+  if (a.kind === 'light') {
+    a.L.on = true; a.L.boost = 2.6; a.L.sync(); sfx.play('light');
+    if (a.L === LG) win(); else if (a.L === LA) toast('The lamp throws real shadows now.'); else if (a.L === LC && !S.metC) { S.metC = true; toast('A lamp on a rope. Lower it and its shadows grow long.', 4); }
+  } else if (a.kind === 'lower' || a.kind === 'raise') { pulley(a.L, a.kind === 'lower');
+  } else if (a.kind === 'take') {
+    const L = a.L; if (L.hook) { L.hook.lamp = null; L.hook = null; } L.carried = true; S.carry = L; S.carryGrid = 0; sfx.play('take');
+  } else if (a.kind === 'hang') {
+    const L = S.carry; L.group.position.copy(a.h.pos); L.carried = false; a.h.lamp = L; L.hook = a.h; S.carry = null; L.sync(); sfx.play('hang');
+    if (a.h === W.hooks[1]) toast("Look how far the pier's shadow reaches.");
+  } else if (a.kind === 'gate') { sfx.play('nope'); toast("The gate is locked. Its shadow isn't."); }
+}
+
+function wickSeen() {
+  if (U.on || S.mode !== 'play' || S.inv > 0) return false;
+  const q = wick.root.position, range = G.litAt(q.x, q.z) > .1 ? SEE_LIT : darkRange();
+  if (!inCone(N, q, range)) return false;
+  const a = N.root.position, d = flat(a, q), n = Math.ceil(d / .2);
+  for (let i = 1; i < n; i++) { const k = G.idx(a.x + (q.x - a.x) * i / n, a.z + (q.z - a.z) * i / n); if (k >= 0 && G.solid[k]) return false; }
+  return true;
+}
+const darkRange = () => .8 + 1.6 * S.oil;
+function respawn(msg) { wick.root.position.copy(S.check); S.oil = .6; S.inv = 2; N.reset(); S.snap = 2; toast(msg, 4); }
+function catchWick() {
+  sfx.play('hit'); S.oil -= .4; S.inv = 1.6;
+  if (S.oil <= 0) { respawn('The Snuffer pinched your wick out. You relit it at the landing.'); return; }
+  const p = wick.root.position, a = N.root.position, d = flat(p, a) || 1;
+  const ux = (p.x - a.x) / d, uz = (p.z - a.z) / d; for (let i = 0; i < 12; i++) tryMove(p, ux * .1, uz * .1, false);
+  toast('The Snuffer caught you and pinched your flame. Keep to the shadows.', 3.5);
+}
+function snuffLamp(L) {
+  if (!L.on) return; L.on = false; L.sync(); sfx.play('snuff'); if (L.lowered) pulley(L, false);
+  if (flat(wick.root.position, L.group.position) < 9) toast('The Snuffer put the lamp out and hauled it back up.', 3.5);
+}
+function startSink() { S.mode = 'sinking'; S.k = 0; S.sinkFrom.copy(wick.root.position); sfx.play('sink'); }
+function startRise(forced) { S.mode = 'rising'; S.k = 0; S.forced = forced || null; sfx.play(forced ? 'gutter' : 'rise'); }
+function setUnder(on) {
+  if (on) U.enter(); else U.exit();
+  wick.setUnder(on); N.setUnder(on); sfx.setUnder(on); renderer.shadowMap.autoUpdate = !on;
+  renderer.toneMapping = on ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  post.bloom.enabled = !on; post.fin.uniforms.under.value = on ? 1 : 0;
+  document.body.classList.toggle('under', on);
+}
+
+function win() {
+  S.mode = 'won'; S.wt = 0; sfx.play('win'); LG.boost = 3;
+  ui.goal.textContent = 'The canal is lit';
+}
+
+function reset() {
+  for (const L of LAMPS) { L.on = false; L.carried = false; }
+  W.hooks.forEach(h => h.lamp = null); W.hooks[0].lamp = LB; LB.hook = W.hooks[0]; LB.group.position.copy(W.hooks[0].pos);
+  for (const L of LAMPS) L.sync();
+  W.windows.forEach(q => q.material.emissiveIntensity = q.userData.lit ? 1.6 : .12); W.winLights.forEach(l => l.intensity = 2.2);
+  if (U.on) setUnder(false);
+  Object.assign(S, { mode: 'play', oil: 1, carry: null, seenUnder: false, crossed: false, wt: 0, inv: 0, pulley: null }); S.check.copy(START); N.reset();
+  LC.lowered = false; LC.setH(LC.high); LC.sync();
+  wick.root.position.copy(START); wick.setSink(0); ui.end.classList.remove('on'); document.body.classList.remove('end-on'); ui.goal.textContent = 'Light the great lamp across the canal';
+}
+
+// —— Hints: one line, written for whatever is in front of Wick ——
+const KEY = () => input.touchUsed || MOBILE ? { act: 'ACT', sink: 'SINK', rise: 'RISE' } : { act: 'E', sink: 'Q', rise: 'Q' };
+function hint() {
+  const K = KEY(), p = wick.root.position, a = actTarget();
+  if (S.mode === 'title' || S.mode === 'won') return '';
+  if (U.on) {
+    if (S.oil < .3) return 'Your lantern is fading down here. Rise soon.';
+    if (!S.seenUnder) return `Shadow is solid ground down here. Walk to where there's land above, then press ${K.rise}.`;
+    if (!canRise()) return 'There is water or stone above you here. Keep walking.';
+    return `Press ${K.rise} to come back up here.`;
+  }
+  if (S.carry) return a ? `Press ${K.act} to hang the lamp here.` : "Hang it on a hook where the old pier's shadow would reach across the canal.";
+  if (N.state === 'chase' || N.state === 'alert') return 'He has seen you. Get into a shadow, or sink.';
+  if (a && a.kind === 'light' && a.L === LG) return `Press ${K.act} to light the great lamp.`;
+  if (a && a.kind === 'lower') return `Press ${K.act} to lower the lamp on its rope.`;
+  if (a && a.kind === 'raise') return canSink() ? `You're standing in lamplight shadow. Press ${K.sink} to sink into it.` : `Lowered: long shadows. Press ${K.act} to raise it again.`;
+  if (a && a.kind === 'light') return `Press ${K.act}: your lantern can light this lamp.`;
+  if (canSink()) return `You're standing in lamplight shadow. Press ${K.sink} to sink into it.`;
+  if (!LA.on) return 'Walk to the lamp post and light it.';
+  if (p.x > CUT[1]) return 'Light the great lamp.';
+  if (p.z < -2) {
+    if (!LC.on) return 'A Snuffer walks this quay putting lamps out. Relight the pulley lamp while his back is turned.';
+    if (!LC.lowered) return 'The pulley lamp hangs high, so its shadows are short. Lower it.';
+    return "Low light, long shadows: the statue's shadow now reaches across the cut.";
+  }
+  if (p.x < -1.6) return S.seenUnder ? 'The shadow by the crates runs under the wall.' : "Lamplight shadows are a place. Stand in the crates' shadow by the wall.";
+  if (!LB.on) return 'A hand lamp on a hook. Light it.';
+  if (a && a.kind === 'take') return LB.hook === W.hooks[1] ? `The pier's shadow crosses the canal. Step into it on the canal side of the pier.` : `Press ${K.act} to take the lamp. Move it so the pier's shadow reaches the far bank.`;
+  if (LB.hook === W.hooks[1]) return "The pier's shadow crosses the canal. Step into it on the canal side of the pier.";
+  return "Move the hand lamp so the old pier's shadow reaches across the water.";
+}
+
+// —— Loop ——
+const clock = new THREE.Clock(); let frame = 0, slow = 0, acc = 0, fpsT = 0, fpsN = 0;
+const v3 = new THREE.Vector3(), up = new THREE.Vector3();
+function loop() {
+  const dt = Math.min(clock.getDelta(), 1 / 20); S.t += dt; frame++;
+  const t = S.t, p = wick.root.position;
+  // input
+  const act = input.take('act'), sink = input.take('sink');
+  let mv = { x: 0, y: 0 };
+  if (S.mode === 'play' || S.mode === 'under') {
+    mv = input.move();
+    if (S.auto) { const dx = S.auto.x - p.x, dz = S.auto.z - p.z, d = Math.hypot(dx, dz); if (d < .12) S.auto = null; else mv = { x: dx / d, y: dz / d }; }
+    const u = S.mode === 'under', sp = u ? 3.4 : 3.1;
+    tryMove(p, mv.x * sp * dt, mv.y * sp * dt, u);
+    if (act && !u) doAct();
+    if (sink) { if (!u) { if (canSink()) startSink(); else { sfx.play('nope'); toast(S.carry ? 'Your hands are full. Hang the lamp first.' : 'Stand in a lamplight shadow to sink. Moonlight shadows don’t hold.'); } }
+                else { if (canRise()) startRise(false); else { sfx.play('nope'); toast('No land above this spot.'); } } }
+    if (u && act) toast('Nothing to touch down here. Lamps stay as they are.');
+  }
+  const step = wick.animate(mv.x * 3, mv.y * 3, dt); if (step) sfx.play('step');
+
+  // transitions
+  if (S.mode === 'sinking' || S.mode === 'rising') {
+    S.k += dt / .5; const k = Math.min(1, S.k); wick.setSink(k * k);
+    post.fin.uniforms.wipe.value = THREE.MathUtils.smoothstep(k, .1, 1);
+    if (S.k >= 1) {
+      if (S.mode === 'sinking') { setUnder(true); S.mode = 'emerge-under'; }
+      else { setUnder(false); if (S.forced === 'oil') { p.copy(S.sinkFrom); S.oil = .35; toast('Your lantern guttered and the underside let you go.', 4); } else if (S.forced === 'gone') { if (!canRise()) p.copy(S.sinkFrom); toast('The lamp went out, and its shadow with it.', 4); } else if (p.z < -2 && !S.crossed) { S.crossed = true; toast('You crossed the canal.'); }
+      if (p.z < -2 && p.x < CUT[0]) S.check.set(3.2, 0, -3.0); if (p.x > CUT[1]) S.check.set(12, 0, -3.2); S.mode = 'emerge-top'; }
+      S.k = 0;
+    }
+  } else if (S.mode === 'emerge-under' || S.mode === 'emerge-top') {
+    S.k += dt / .45; const k = Math.min(1, S.k); wick.setSink(1 - THREE.MathUtils.smootherstep(k, 0, 1));
+    post.fin.uniforms.wipe.value = 1 - THREE.MathUtils.smoothstep(k, 0, .9);
+    if (S.k >= 1) { S.mode = S.mode === 'emerge-under' ? 'under' : 'play'; if (S.mode === 'under') S.underT = 0; wick.setSink(0); post.fin.uniforms.wipe.value = 0; }
+  }
+  if (S.mode === 'under') { S.underT += dt; if (S.underT > 4) S.seenUnder = true; S.oil -= dt / 16; if (S.oil <= 0) { S.oil = 0; startRise('oil'); } else if (!G.isShadow(p.x, p.z)) startRise('gone'); }
+  else if (S.mode === 'play') S.oil = Math.min(1, S.oil + dt * .25);
+  // the lantern is light, life and visibility at once: it dims as it drains
+  wick.lamp.intensity = 2.2 * (.3 + .7 * S.oil) * (1 + .08 * Math.sin(t * 17) + .05 * Math.sin(t * 29)); wick.lamp.distance = 2 + 2 * S.oil;
+  wick.sprite.material.emissiveIntensity = .8 + 1.8 * S.oil;
+  if (!S.metN && S.mode === 'play' && p.z < -2.2 && p.x < CUT[0]) { S.metN = true; toast('Your lantern is your life and your light, and it gives you away. In shadow the Snuffer only sees as far as it glows.', 6); }
+
+  // carried lamp follows Wick; its shadows update on the grid a few times a second
+  if (S.carry) {
+    const L = S.carry; L.group.position.set(p.x + (wick.flip ? .35 : -.35) * (wick.dir === 'side' ? 1 : 0) + (wick.dir === 'side' ? 0 : .38), -.3, p.z + .12);
+    L.group.updateMatrixWorld(true); L.light.position.copy(L.flamePos());
+    S.carryGrid -= dt; if (S.carryGrid <= 0) { S.carryGrid = MOBILE ? .4 : .25; G.setLamp(L.gl, L.on, L.flamePos()); }
+  }
+  if (S.pulley) { const P = S.pulley; P.t += dt / 1.3; const k = THREE.MathUtils.smootherstep(Math.min(1, P.t), 0, 1);
+    P.L.setH(P.from + (P.to - P.from) * k); P.L.group.updateMatrixWorld(true); P.L.light.position.copy(P.L.flamePos());
+    if (P.t >= 1) { P.L.lowered = P.low; P.L.sync(); S.pulley = null; } }
+  // the Snuffer
+  if (S.mode !== 'title') N.update({ dt, wick: p, seen: wickSeen, walk: (x, z) => G.isLand(x, z) && x < CUT[0] - .35 && z < -2.35 && z > -7.1, lampC: LC, snuff: snuffLamp, catchWick, spotted: () => sfx.play('spotted'), darkRange: darkRange() });
+  if (S.inv > 0) S.inv -= dt;
+  wick.sprite.visible = !(S.inv > 0 && S.mode === 'play') || Math.floor(t * 14) % 2 === 0;
+  for (const L of LAMPS) if (L.boost > 1) L.boost = Math.max(1, L.boost - dt * 1.8);
+  G.update();
+  ring.visible = S.mode === 'play' && canSink(); ring.material.opacity = .45 + .3 * Math.sin(t * 5); ring.scale.setScalar(1 + .06 * Math.sin(t * 5));
+  // hook markers glow while you carry a lamp
+  W.hooks.forEach(h => { h.ring.material.opacity = S.carry && !h.lamp ? .35 + .25 * Math.sin(t * 4) : 0; });
+
+  // win sequence: the town's windows come on one by one, the camera pulls back
+  if (S.mode === 'won') {
+    S.wt += dt;
+    W.windows.forEach((q, i) => { const k = THREE.MathUtils.clamp((S.wt - .4 - i * .18) / .6, 0, 1); q.material.emissiveIntensity = Math.max(q.material.emissiveIntensity, k * 1.8); });
+    W.winLights.forEach(l => l.intensity = 2.2 + Math.min(1, S.wt / 3) * 3);
+    if (S.wt > 4.2 && !ui.end.classList.contains('on')) { ui.end.classList.add('on'); document.body.classList.add('end-on'); }
+  }
+
+  // camera: high and close, like looking down at a model on a table
+  const a = camera.aspect, tn = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const wNeed = a < 1 ? 10 : 15.5, hNeed = 10.5;
+  camDist = Math.max(wNeed / (2 * tn * a), hNeed / (2 * tn));
+  if (S.mode === 'title') { camExtra = 1.55; }
+  else if (S.mode === 'won') camExtra = THREE.MathUtils.lerp(camExtra, 1.3, dt * .6);
+  else camExtra = THREE.MathUtils.lerp(camExtra, 1, 1 - Math.exp(-dt * 1.3));
+  const goal = S.mode === 'title' ? v3.set(Math.sin(t * .08) * 4, .8, -3.5) : S.mode === 'won' ? v3.set(8.5, .8, -2.6) : v3.set(THREE.MathUtils.clamp(p.x, -8.5, 9.8), .9, THREE.MathUtils.clamp(p.z - .6, -4, 6));
+  camT.lerp(goal, S.snap ? 1 : 1 - Math.exp(-dt * (S.mode === 'title' ? .6 : 3))); if (S.snap) { S.snap--; camExtra = S.mode === 'won' ? camExtra : 1; }
+  const pitch = .86, d = camDist * camExtra;
+  camera.position.set(camT.x, camT.y + Math.sin(pitch) * d, camT.z + Math.cos(pitch) * d); camera.lookAt(camT);
+  camera.far = d * 3 + 60; camera.updateProjectionMatrix();
+
+  // finishing: tilt-shift band on Wick, depth blur, bloom, grade
+  const D = post.dof;
+  if (U.on) { D.tiltAmt = 0; D.maxCoc = 0; D.aper = 0; }
+  else {
+    v3.copy(p).add(up.set(0, .9, 0)).project(camera);
+    D.tiltC = THREE.MathUtils.clamp(v3.y * .5 + .5, .2, .8); D.tiltAmt = MOBILE ? 13 : 16; D.tiltW = a < 1 ? .07 : .1; D.tiltF = .32; D.maxCoc = MOBILE ? 14 : 20;
+    D.focus = camera.position.distanceTo(p); D.aper = 2.2;
+  }
+  post.bloom.strength = .55; post.bloom.radius = .65; post.bloom.threshold = .82;
+  const g = post.grade.uniforms; g.amt.value = U.on ? .0 : .58; g.warm.value = .08; g.contrast.value = U.on ? 0 : .2; g.sat.value = U.on ? 1 : 1.06;
+  v3.copy(p).add(up.set(0, .7, 0)).project(camera); post.fin.uniforms.wc.value.set(v3.x * .5 + .5, v3.y * .5 + .5);
+
+  // lit lamps redraw their shadow maps every frame (every other frame on phones); unlit ones never
+  // lamp shadow maps are redrawn only when something near the lamp can move (Wick, the Snuffer, a carried or moving lamp);
+  // phones alternate lamps between frames
+  LAMPS.forEach((L, i) => {
+    const sh = L.light.shadow; sh.autoUpdate = false;
+    if (!L.on) { sh.needsUpdate = false; L._fresh = 2; return; }
+    const lp = L.light.position, near = [p, N.root.position].some(m => Math.hypot(m.x - lp.x, m.z - lp.z) < L.R + 1);
+    sh.needsUpdate = L._fresh > 0 || L === S.carry || (S.pulley && S.pulley.L === L) || (near && (!MOBILE || (frame + i) % 2 === 0));
+    if (L._fresh > 0) L._fresh--;
+  });
+
+  W.update(t, camera); U.update(t); sfx.tick();
+  post.composer.render(dt);
+
+  // HUD
+  const near = !U.on && S.mode === 'play' && flat(p, N.root.position) < 10;
+  const sn = !near ? '' : (N.state === 'chase' || N.state === 'alert') ? 'Seen' : G.litAt(p.x, p.z) > .1 ? 'In lamplight' : 'In shadow';
+  if (sn !== S.sneak) { S.sneak = sn; ui.sneak.textContent = sn; ui.sneak.className = sn === 'Seen' ? 'seen' : sn === 'In lamplight' ? 'lit' : ''; }
+  ui.oil.style.width = (S.oil * 100).toFixed(1) + '%'; ui.oilBox.classList.toggle('low', S.oil < .3);
+  const h = hint(); if (h !== S.hintTxt) { S.hintTxt = h; ui.hint.textContent = h; ui.hint.classList.toggle('on', !!h); }
+  if (S.toastT > 0) { S.toastT -= dt; if (S.toastT <= 0) ui.toast.classList.remove('on'); }
+  const at = S.mode === 'play' ? actTarget() : null;
+  ui.btnAct.classList.toggle('ready', !!at); ui.btnAct.querySelector('b').textContent = at ? LABEL[at.kind] : 'Act';
+  const sinkReady = S.mode === 'play' ? canSink() : S.mode === 'under' ? canRise() : false;
+  ui.btnSink.classList.toggle('ready', sinkReady); ui.btnSink.querySelector('b').textContent = U.on ? 'Rise' : 'Sink';
+
+  // slow device: step the resolution down (once a second, never below 60%)
+  fpsT += dt; fpsN++; if (fpsT > 1) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (S.mode !== 'title' && fps < 40 && scale > .6 * (MOBILE ? 1 : 1.2)) { scale *= .85; resize(); } }
+  requestAnimationFrame(loop);
+}
+
+// —— Title ——
+function begin() { if (S.mode !== 'title') return; sfx.start(); ui.title.classList.remove('on'); document.body.classList.remove('title-on'); S.mode = 'play'; input.clear(); }
+addEventListener('keydown', e => { if (S.mode === 'title' && ['enter', ' ', 'e'].includes(e.key.toLowerCase())) begin(); });
+$('begin').addEventListener('click', e => { e.currentTarget.blur(); begin(); });
+$('again').addEventListener('click', e => { e.currentTarget.blur(); if (S.mode !== 'won') return; reset(); input.clear(); });
+$('mute').addEventListener('click', e => { e.currentTarget.classList.toggle('off', sfx.toggle()); e.currentTarget.blur(); });
+ui.load.remove(); ui.title.classList.add('on');
+requestAnimationFrame(loop);
+
+// test hooks (used to check the build)
+window.__U = { S, W, wick, N, LC, G, U, input, setUnder, doAct, startSink, startRise, reset, camera, renderer, post, go(x, z) { S.auto = { x, z }; }, press(n) { input.pressed.add(n); }, place(x, z) { wick.root.position.set(x, 0, z); S.snap = 3; }, hint, canSink, canRise };
+if (QS.has('play')) { ui.title.classList.remove('on'); document.body.classList.remove('title-on'); S.mode = 'play'; }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Undershade</title>
+<meta name="claude:search" content="Undershade is a small playable game prototype: a lamplighter called Wick walks a foggy miniature canal town at night, lights lamps, sneaks past a lamp-snuffing night warden and sinks into the shadows lamps cast, which become walkable ground in a two-colour underside. It is a 3D tilt-shift diorama with pixel-art sprites, warm lamplight and moonlight, playable with keyboard or touch. A puzzle platformer slice in the style of a lit model village.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b1622;--paper:#efcf96;--ember:#ffb15a;--rose:#d8345f;--night:#0b0d18;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--night);color:var(--paper);overflow:hidden;font:16px/1.4 'Pixelify Sans',ui-monospace,monospace;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;pointer-events:none;z-index:5}
+#oil{top:max(12px,env(safe-area-inset-top));left:14px;display:flex;align-items:center;gap:8px}
+#oil i{width:18px;height:26px;background:linear-gradient(var(--ink) 0 4px,transparent 4px),radial-gradient(circle at 50% 62%,#fff4c8 0 3px,var(--ember) 4px 6px,#b8561a 7px) ;border:2px solid #1a0e14;border-radius:3px 3px 2px 2px;box-shadow:0 0 14px #ff9a3a88}
+#oil>div{width:min(30vw,150px);height:12px;border:2px solid #1a0e14;background:#1a0e1499;border-radius:2px;overflow:hidden}
+#oilfill{height:100%;width:100%;background:linear-gradient(90deg,#c45a1e,var(--ember) 70%,#ffe2a0);transition:width .2s}
+#oil.low #oilfill{background:#c43a2e;animation:blink .5s steps(2) infinite}
+#sneak{font-size:13px;color:#a8c4ff;text-shadow:0 2px 0 #000}#sneak.lit{color:var(--ember)}#sneak.seen{color:#ff6a5a;font-weight:700}
+@keyframes blink{50%{opacity:.4}}
+#goal{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:15px;color:#f3dfb4;text-shadow:0 2px 0 #12080e,0 0 12px #000;white-space:nowrap}
+#hint{left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,8px);max-width:min(560px,92vw);padding:9px 14px;background:#140a10d9;border:2px solid #3e2230;border-radius:4px;font-size:16px;text-align:center;opacity:0;transition:.25s}
+#hint.on{opacity:1;transform:translate(-50%,0)}
+#toast{left:50%;top:18%;transform:translateX(-50%);padding:8px 14px;background:var(--paper);color:var(--ink);font-weight:600;border-radius:3px;box-shadow:0 4px 0 #0008;opacity:0;transition:opacity .25s;max-width:88vw;text-align:center}
+#toast.on{opacity:1}
+body.under #hint{background:var(--paper);color:var(--ink);border-color:var(--ink)}
+body.under #goal{color:var(--paper);text-shadow:none}
+#mute{position:fixed;top:max(8px,env(safe-area-inset-top));right:10px;z-index:6;width:40px;height:40px;border:0;background:transparent;color:var(--paper);font:inherit;font-size:20px;cursor:pointer;opacity:.8}
+#mute.off{opacity:.35;text-decoration:line-through}
+/* touch controls */
+#pad{display:none}
+body.touch #pad{display:block}
+body.touch #hint{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:15px}
+#act,#sink{position:fixed;z-index:6;border-radius:50%;border:3px solid #1a0e14;font:inherit;display:grid;place-items:center;touch-action:none;pointer-events:auto;color:var(--ink);transition:transform .08s,filter .2s}
+#act{right:calc(18px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:92px;height:92px;background:radial-gradient(circle at 40% 35%,#ffe7b0,var(--ember) 60%,#b8561a);box-shadow:0 5px 0 #1a0e14}
+#sink{right:calc(122px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:70px;height:70px;background:var(--ink);color:var(--paper);box-shadow:0 5px 0 #0c0509;border-color:var(--paper)}
+#act b,#sink b{font-size:17px;font-weight:700}
+#act:not(.ready){filter:saturate(.3) brightness(.6)}
+#sink.ready{animation:pulse 1s ease-in-out infinite}
+#sink:not(.ready){opacity:.55}
+@keyframes pulse{50%{box-shadow:0 5px 0 #0c0509,0 0 0 8px #efcf9655}}
+.down{transform:translateY(3px)}
+#stick{position:fixed;left:0;top:0;width:120px;height:120px;border-radius:50%;border:3px solid #efcf9666;background:#14080e55;z-index:4;opacity:0;pointer-events:none;transition:opacity .15s}
+#stick.on{opacity:1}
+#knob{position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#efcf96cc;border:3px solid #1a0e14}
+#keys{position:fixed;right:14px;bottom:14px;z-index:5;font-size:13px;color:#d8c49acc;text-align:right;pointer-events:none;line-height:1.7}
+#keys kbd{font:inherit;padding:1px 6px;border:2px solid #d8c49a66;border-radius:3px;margin-left:4px}
+body.touch #keys{display:none}
+/* title and end cards */
+.card{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 60%,#0b0d1800 30%,#06070fcc 75%);opacity:0;pointer-events:none;transition:opacity .6s}
+.card.on{opacity:1;pointer-events:auto}
+.card>div{text-align:center;max-width:520px}
+h1{font-size:clamp(44px,12vw,84px);line-height:1;margin:0 0 6px;font-weight:700;letter-spacing:.02em;color:var(--paper);text-shadow:0 4px 0 var(--ink),0 0 30px #ff9a3a66}
+h1 span{color:var(--rose)}
+.card p{margin:10px auto;max-width:440px;font-size:17px;color:#e8d4ae}
+.card small{display:block;margin-top:14px;font-size:13px;color:#bba88a}
+.btn{margin-top:18px;font:inherit;font-size:20px;font-weight:700;padding:12px 30px;min-height:48px;border:3px solid #1a0e14;border-radius:4px;background:var(--ember);color:var(--ink);box-shadow:0 5px 0 #1a0e14;cursor:pointer}
+.btn:focus-visible,#mute:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1a0e14}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:18px;color:#d8c49a;z-index:20;background:var(--night)}
+@media (max-width:640px){#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:14px}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
+body.touch #toast{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}
+body.touch .kb .k1,body:not(.touch) .kb .k2{display:none}
+body.title-on .hud,body.title-on #keys,body.title-on #pad,body.end-on .hud,body.end-on #pad{display:none}
+@media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
+</style>
+</head>
+<body class="title-on">
+<div id="load">Lighting the lamps…</div>
+<canvas id="c"></canvas>
+<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="sneak"></span></div>
+<div class="hud" id="goal">Light the great lamp across the canal</div>
+<div class="hud" id="hint"></div>
+<div class="hud" id="toast"></div>
+<button id="mute" aria-label="Sound on or off">♪</button>
+<div id="pad"><div id="stick"><div id="knob"></div></div>
+  <button id="sink" aria-label="Sink or rise"><b>Sink</b></button>
+  <button id="act" aria-label="Act"><b>Act</b></button></div>
+<div id="keys">Move <kbd>WASD</kbd> · Act <kbd>E</kbd> · Sink / Rise <kbd>Q</kbd></div>
+<div class="card" id="title"><div>
+  <h1>Under<span>shade</span></h1>
+  <p>Wick carries the last lit lantern through a foggy canal town. Every lamp you light throws real shadows, and in the underside those shadows are solid ground.</p>
+  <button class="btn" id="begin">Begin</button>
+  <small class="kb"><span class="k1">Keyboard: WASD or arrows to move, E to act, Q to sink and rise.</span><span class="k2">Drag on the left side to walk. Use the buttons on the right to act and to sink.</span></small>
+</div></div>
+<div class="card" id="end"><div>
+  <h1>The canal<br>is <span>lit</span></h1>
+  <p>That's the end of this first slice of Undershade.</p>
+  <button class="btn" id="again">Play again</button>
+</div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
