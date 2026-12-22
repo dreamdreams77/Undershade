@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Undershade</title>
-<meta name="claude:search" content="Undershade is a small playable game prototype: a lamplighter called Wick walks a foggy miniature canal town at night, lights lamps, sneaks past a lamp-snuffing night warden and sinks into the shadows lamps cast, which become walkable ground in a two-colour underside. It is a 3D tilt-shift diorama with pixel-art sprites, warm lamplight and moonlight, playable with keyboard or touch. A puzzle platformer slice in the style of a lit model village.">
+<meta name="claude:search" content="Undershade is a small playable game prototype: a lamplighter called Wick walks a foggy miniature canal town at night, lights lamps, sneaks past lamp-snuffing night wardens and sinks into the shadows lamps cast, which become walkable ground in a two-colour underside. A third district, Bellmarket, adds rose-glass lamps whose shadows only hold you through rose glass, lantern upgrades bought with shade-glass, notes and townsfolk that tell why the lamps went out, and a bell tower finale. It is a 3D tilt-shift diorama with pixel-art sprites and generated sound, playable with keyboard or touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -83,13 +83,31 @@ h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
 #pausecard{background:#07050cd9}
 #stats{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;color:#d8c49a;font-size:15px}
 #stats b{display:block;font-size:24px;color:var(--paper)}
+#glassbtn{position:fixed;z-index:6;right:calc(30px + env(safe-area-inset-right));bottom:calc(136px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:12px;border:3px solid #1a0e14;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:linear-gradient(135deg,#ffb060 0 50%,#ff6aa8 50%);box-shadow:0 4px 0 #0c0509;display:none;touch-action:none;pointer-events:auto}
+#glassbtn.rose{background:linear-gradient(135deg,#ff6aa8 0 50%,#ffb060 50%)}
+body.touch.hasrose #glassbtn{display:grid;place-items:center}
+#lens{font-size:13px;font-weight:700;padding:1px 7px;border-radius:3px;background:#ffb060;color:var(--ink);display:none}
+#lens.rose{background:#ff6aa8}body.hasrose #lens{display:inline-block}
+body.under.rose{--paper:#f6b4ca}
+#story,#shop{background:#07050c99;align-items:end;padding-bottom:max(28px,env(safe-area-inset-bottom))}
+.card>.parch{text-align:left}.parch{max-width:min(560px,94vw);padding:18px 22px 16px;background:linear-gradient(#f0d9a8,#e2c389);color:var(--ink);border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14,0 0 40px #000c;position:relative}
+.parch b.who{display:block;font-size:15px;color:#7a2a40;margin-bottom:6px;letter-spacing:.03em}
+.parch p{margin:0 0 6px;font-size:17px;line-height:1.45;color:var(--ink)!important}
+.parch .btn{margin-top:10px}
+.parch .note{font-family:inherit;font-style:normal;border-left:3px solid #7a5034;padding-left:10px}
+.ups{display:grid;gap:8px;margin:10px 0 4px}
+.up{display:flex;gap:10px;align-items:center;justify-content:space-between;font:inherit;font-size:16px;text-align:left;padding:10px 12px;min-height:48px;border:2px solid #3a2016;border-radius:4px;background:#fff3d6;color:var(--ink);cursor:pointer}
+.up small{display:block;font-size:13px;color:#6a4a3a;margin:2px 0 0}
+.up span{white-space:nowrap;font-weight:700;color:#7a2a40}
+.up[disabled]{opacity:.55;cursor:default}.up.own{background:#d9f0c8}
+.up:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
 </style>
 </head>
 <body class="title-on">
 <div id="load">Lighting the lamps…</div>
 <canvas id="c"></canvas>
-<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="sneak"></span><span id="glass"></span></div>
+<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="lens">Amber glass</span><span id="sneak"></span><span id="glass"></span></div>
 <div class="hud" id="banner"></div>
 <div class="hud" id="cap"></div>
 <div class="hud" id="goal">Light the great lamp across the canal</div>
@@ -99,8 +117,9 @@ h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
 <button id="pausebtn" aria-label="Pause">II</button>
 <div id="pad"><div id="stick"><div id="knob"></div></div>
   <button id="sink" aria-label="Sink or rise"><b>Sink</b></button>
-  <button id="act" aria-label="Act"><b>Act</b></button></div>
-<div id="keys">Move <kbd>WASD</kbd> · Act <kbd>E</kbd> · Sink / Rise <kbd>Q</kbd></div>
+  <button id="act" aria-label="Act"><b>Act</b></button>
+  <button id="glassbtn" aria-label="Change lantern glass">Glass</button></div>
+<div id="keys">Move <kbd>WASD</kbd> · Act <kbd>E</kbd> · Sink / Rise <kbd>Q</kbd><span id="gkey" hidden> · Glass <kbd>G</kbd></span></div>
 <div class="card" id="title"><div>
   <h1>Under<span>shade</span></h1>
   <p>Wick carries the last lit lantern through a foggy canal town. Every lamp you light throws real shadows, and in the underside those shadows are solid ground.</p>
@@ -113,9 +132,12 @@ h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
   <button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
+<div class="card" id="story"><div class="parch"><b class="who" id="storywho"></b><div id="storytxt"></div><button class="btn" id="storyok">Go on</button></div></div>
+<div class="card" id="shop"><div class="parch"><b class="who">Mags, glazier</b><p id="shoptxt">Shade-glass from the underside. Bring me two pieces and I'll grind them into your lantern.</p>
+  <div class="ups" id="ups"></div><button class="btn alt" id="shopok">Done</button></div></div>
 <div class="card" id="end"><div>
-  <h1>The canal<br>is <span>lit</span></h1>
-  <p>The town wakes, window by window. That's the end of this slice of Undershade.</p>
+  <h1>The Bell<br><span>speaks</span></h1>
+  <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
   <div id="stats"></div>
   <button class="btn" id="again">Play again</button>
 </div></div>

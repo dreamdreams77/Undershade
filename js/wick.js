@@ -26,7 +26,7 @@ export function makeWick(tex, em) {
   // the lantern Wick carries: a small warm light that never counts for shadows
   const lamp = new THREE.PointLight('#ffb466', 2.2, 3.4, 1.7); lamp.position.set(.3, .75, .35); root.add(lamp);
   const uv = geo.attributes.uv;
-  const W = { root, sprite, lamp, clip, dir: 'down', flip: false, frame: 0, t: 0, blink: 3, sink: 0 };
+  const W = { root, sprite, lamp, clip, mat: m, dir: 'down', flip: false, frame: 0, t: 0, blink: 3, sink: 0 };
   W.setFrame = (col, row, flip) => {
     const e = .0004, u0 = col / COLS + e, u1 = (col + 1) / COLS - e, v1 = 1 - row / ROWS - e, v0 = 1 - (row + 1) / ROWS + e;
     const a = flip ? u1 : u0, b = flip ? u0 : u1;

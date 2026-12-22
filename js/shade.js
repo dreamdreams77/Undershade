@@ -11,8 +11,8 @@ export class ShadeGrid {
     this.W = Math.round((o.x1 - o.x0) * this.ppm); this.H = Math.round((o.z1 - o.z0) * this.ppm);
     const N = this.W * this.H;
     this.surf = new Float32Array(N); this.water = new Uint8Array(N); this.solid = new Uint8Array(N);
-    this.shadow = new Uint8Array(N); this.lit = new Float32Array(N);
-    this.occ = [];       // {b:[x0,y0,z0,x1,y1,z1], walk:boolean}
+    this.shadow = new Uint8Array(N); this.other = new Uint8Array(N); this.lit = new Float32Array(N);
+    this.occ = []; this.glass = 'amber';       // {b:[x0,y0,z0,x1,y1,z1], walk:boolean}
     this.lamps = [];     // {p:Vector3, R, on, vis:Float32Array|null, blk:Uint8Array|null, dirty}
     this.data = new Uint8Array(N * 4);
     this.tex = new THREE.DataTexture(this.data, this.W, this.H, THREE.RGBAFormat);
@@ -30,8 +30,9 @@ export class ShadeGrid {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.solid[j * this.W + i] = 1;
     }
     return e; }
-  addLamp(p, R) { const L = { p: p.clone(), R, on: false, vis: null, blk: null, dirty: true }; this.lamps.push(L); return L; }
+  addLamp(p, R, col = 'amber') { const L = { p: p.clone(), R, col, on: false, vis: null, blk: null, dirty: true }; this.lamps.push(L); return L; }
   idx(x, z) { const i = Math.floor((x - this.x0) * this.ppm), j = Math.floor((z - this.z0) * this.ppm); if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1; return j * this.W + i; }
+  isOther(x, z) { const k = this.idx(x, z); return k >= 0 && this.other[k] === 1; }
   isShadow(x, z) { const k = this.idx(x, z); return k >= 0 && this.shadow[k] === 1; }
   isLand(x, z) { const k = this.idx(x, z); return k >= 0 && !this.water[k] && !this.solid[k]; }
   litAt(x, z) { const k = this.idx(x, z); return k >= 0 ? this.lit[k] : 0; }
@@ -70,14 +71,18 @@ export class ShadeGrid {
     for (const L of this.lamps) if (L.on && L.dirty) { this._lamp(L); any = true; }
     if (!any && !this._force) return false;
     this._force = false;
-    const N = this.W * this.H, D = this.data, on = this.lamps.filter(L => L.on);
+    // shadows hold only in the colour of Wick's lantern glass: rose lamps make rose shadows, and only rose light can break them
+    // the other glass's shadows are kept too, so the underside can show them faintly (R = 70) where a swap would hold
+    const N = this.W * this.H, D = this.data, on = this.lamps.filter(L => L.on), mine = on.filter(L => L.col === this.glass), other = on.filter(L => L.col !== this.glass);
     for (let k = 0; k < N; k++) {
-      let v = 0, b = 0; for (const L of on) { if (L.vis[k] > v) v = L.vis[k]; b |= L.blk[k]; }
-      const sh = b && v === 0 ? 1 : 0; this.shadow[k] = sh; this.lit[k] = v;
-      const o = k * 4; D[o] = sh * 255; D[o + 1] = Math.min(255, v * 255) | 0; D[o + 2] = this.water[k] * 255; D[o + 3] = this.solid[k] * 255;
+      let v = 0, vm = 0, vo = 0, b = 0, bo = 0; for (const L of mine) { const q = L.vis[k]; if (q > vm) vm = q; b |= L.blk[k]; } for (const L of other) { const q = L.vis[k]; if (q > vo) vo = q; bo |= L.blk[k]; }
+      v = vm > vo ? vm : vo;
+      const sh = b && vm === 0 ? 1 : 0, so = bo && vo === 0 ? 1 : 0; this.shadow[k] = sh; this.other[k] = so; this.lit[k] = v;
+      const o = k * 4; D[o] = sh ? 255 : so ? 70 : 0; D[o + 1] = Math.min(255, v * 255) | 0; D[o + 2] = this.water[k] * 255; D[o + 3] = this.solid[k] * 255;
     }
     this.tex.needsUpdate = true; return true;
   }
+  setGlass(c) { if (c !== this.glass) { this.glass = c; this._force = true; } }
   setLamp(L, on, p) { if (p) { if (!L.p.equals(p)) L.dirty = true; L.p.copy(p); } if (L.on !== on) { L.on = on; L.dirty = true; this._force = true; } if (L.dirty) this._force = true; }
   // uniforms for shaders that read the grid
   get uniforms() { return { uGrid: { value: this.tex }, uGMin: { value: new THREE.Vector2(this.x0, this.z0) }, uGSize: { value: new THREE.Vector2(this.W / this.ppm, this.H / this.ppm) } }; }

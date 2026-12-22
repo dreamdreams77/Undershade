@@ -10,7 +10,8 @@ import { ShadeGrid } from './shade.js';
 export const WATER_Y = -0.6, CANAL = [-2, 2];
 export const BOUNDS = { x0: -13.6, x1: 13.6, z0: -7.2, z1: 9.4 };
 export const CUT = [8.4, 11.0, -8.2];   // the side cut: x from, x to, north end
-export const isWater = (x, z) => (z > CANAL[0] && z < CANAL[1]) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]);
+export const MOAT = [24.2, 25.6, -7.8];   // Bellmarket's moat before the bell tower court
+export const isWater = (x, z) => (z > CANAL[0] && z < CANAL[1]) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]) || (x > MOAT[0] && x < MOAT[1] && z > MOAT[2] && z <= CANAL[0]);
 
 // puddles: a 16 m roughness map over the 4 m cobble tile, so the wet patches never visibly repeat
 function wet(m, seed) {
@@ -28,7 +29,7 @@ export function buildWorld(Q) {
   const scene = new THREE.Scene(), MM = mats();
   const FOG = new THREE.Color('#141a2c');
   scene.fog = new THREE.FogExp2(FOG, .028);
-  const grid = new ShadeGrid({ x0: -16, x1: 16, z0: -14, z1: 12, ppm: 12,
+  const grid = new ShadeGrid({ x0: -16, x1: 31, z0: -14, z1: 12, ppm: 12,
     surfaceAt: (x, z) => isWater(x, z) ? WATER_Y : 0,
     waterAt: isWater });
   const W = { scene, grid, lamps: {}, hooks: [], anim: [], under: { hide: [], show: [] }, windows: [], winLights: [] };
@@ -62,16 +63,19 @@ export function buildWorld(Q) {
   };
   quay(2, 16, cob);
   // north quay: split by the side cut that runs up to the houses
-  { const g = new THREE.Group(), bx = (x0, x1, z0, z1) => { g.add(mesh(new THREE.BoxGeometry(x1 - x0, 1.6, z1 - z0).translate((x0 + x1) / 2, -.8, (z0 + z1) / 2), cob2, { cast: false })); occ([x0, -1.6, z0, x1, 0, z1], { walk: true }); };
-    bx(-40, CUT[0], -20, -2); bx(CUT[1], 40, -20, -2); bx(CUT[0], CUT[1], -20, CUT[2]);
+  { const g = new THREE.Group(), bx = (x0, x1, z0, z1, cast = true) => { g.add(mesh(new THREE.BoxGeometry(x1 - x0, 1.6, z1 - z0).translate((x0 + x1) / 2, -.8, (z0 + z1) / 2), cob2, { cast: false })); occ([x0, -1.6, z0, x1, 0, z1], { walk: true, cast }); };
+    bx(-40, CUT[0], -20, -2); bx(CUT[1], 14, -20, -2); bx(14, MOAT[0], -20, -2, false); bx(MOAT[1], 40, -20, -2, false); bx(CUT[0], CUT[1], -20, CUT[2]); bx(MOAT[0], MOAT[1], -20, MOAT[2], false);
     const kb = (w, d, x, z) => g.add(mesh(new THREE.BoxGeometry(w, .16, d).translate(x, .04, z), kerb));
-    kb(CUT[0] + 40, .5, (CUT[0] - 40) / 2, -2.25); kb(40 - CUT[1], .5, (CUT[1] + 40) / 2, -2.25);
+    kb(CUT[0] + 40, .5, (CUT[0] - 40) / 2, -2.25); kb(MOAT[0] - CUT[1], .5, (CUT[1] + MOAT[0]) / 2, -2.25); kb(40 - MOAT[1], .5, (MOAT[1] + 40) / 2, -2.25);
+    kb(.5, -2 - MOAT[2], MOAT[0] - .25, (MOAT[2] - 2) / 2); kb(.5, -2 - MOAT[2], MOAT[1] + .25, (MOAT[2] - 2) / 2);
     kb(.5, -2 - CUT[2], CUT[0] - .25, (CUT[2] - 2) / 2); kb(.5, -2 - CUT[2], CUT[1] + .25, (CUT[2] - 2) / 2);
     add(g, false, true); }
   // canal walls (stone faces down to the water)
   { const wm = mesh(new THREE.BoxGeometry(80, .9, .3).translate(0, -.7, 2.15), stone, { cast: false }); add(wm, false, true);
-    for (const [x0, x1] of [[-40, CUT[0]], [CUT[1], 40]]) add(mesh(new THREE.BoxGeometry(x1 - x0, .9, .3).translate((x0 + x1) / 2, -.7, -2.15), stone, { cast: false }), false, true);
+    for (const [x0, x1] of [[-40, CUT[0]], [CUT[1], MOAT[0]], [MOAT[1], 40]]) add(mesh(new THREE.BoxGeometry(x1 - x0, .9, .3).translate((x0 + x1) / 2, -.7, -2.15), stone, { cast: false }), false, true);
     for (const x of [CUT[0] - .15, CUT[1] + .15]) add(mesh(new THREE.BoxGeometry(.3, .9, -2 - CUT[2]).translate(x, -.7, (CUT[2] - 2) / 2), stone, { cast: false }), false, true);
+    for (const x of [MOAT[0] - .15, MOAT[1] + .15]) add(mesh(new THREE.BoxGeometry(.3, .9, -2 - MOAT[2]).translate(x, -.7, (MOAT[2] - 2) / 2), stone, { cast: false }), false, true);
+    add(mesh(new THREE.BoxGeometry(MOAT[1] - MOAT[0], .9, .3).translate((MOAT[0] + MOAT[1]) / 2, -.7, MOAT[2] - .15), stone, { cast: false }), false, true);
     add(mesh(new THREE.BoxGeometry(CUT[1] - CUT[0], .9, .3).translate((CUT[0] + CUT[1]) / 2, -.7, CUT[2] - .15), stone, { cast: false }), false, true); }
   // water: pixel ripples, lamplight read from the shadow grid, so shadows on the water are exactly the walkable ones
   const wu = Object.assign(grid.uniforms, {
@@ -108,6 +112,7 @@ export function buildWorld(Q) {
       }`,
   }));
   water.receiveShadow = false; scene.add(water); W.water = water; W.waterU = wu;
+  const moatW = new THREE.Mesh(new THREE.PlaneGeometry(MOAT[1] - MOAT[0], -2 - MOAT[2] + .2).rotateX(-Math.PI / 2).translate((MOAT[0] + MOAT[1]) / 2, WATER_Y, (MOAT[2] - 2.2) / 2), water.material); scene.add(moatW);
   const cutW = new THREE.Mesh(new THREE.PlaneGeometry(CUT[1] - CUT[0], -2 - CUT[2] + .2).rotateX(-Math.PI / 2).translate((CUT[0] + CUT[1]) / 2, WATER_Y, (CUT[2] - 2.2) / 2), water.material); scene.add(cutW);
 
   // —— The wall and its locked gate (south bank) ——
@@ -148,22 +153,24 @@ export function buildWorld(Q) {
   // —— Lamps ——
   const brass = new THREE.MeshStandardMaterial({ color: '#7a5a2a', roughness: .45, metalness: .75 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#16151b', roughness: .55, metalness: .5 });
-  const glassM = () => new THREE.MeshStandardMaterial({ color: '#3a2a20', emissive: new THREE.Color('#ffb060'), emissiveIntensity: 0, roughness: .2, transparent: true, opacity: .9 });
-  function lantern(scale = 1) {
+  const glassM = (c = '#ffb060') => new THREE.MeshStandardMaterial({ color: '#3a2a20', emissive: new THREE.Color(c), emissiveIntensity: 0, roughness: .2, transparent: true, opacity: .9 });
+  const LCOL = { amber: { light: '#ffa04a', glass: '#ffb060', halo: '#ffab55', beam: '#ffb466', flame: [1, 1, 1] }, rose: { light: '#ff5296', glass: '#ff6aa8', halo: '#ff78b0', beam: '#ff8ab8', flame: [1.1, .55, .9] } };
+  W.LCOL = LCOL;
+  function lantern(scale = 1, col = 'amber') { const C = LCOL[col];
     const g = new THREE.Group(), s = scale;
     const cap = new THREE.Mesh(new THREE.ConeGeometry(.2 * s, .18 * s, 4).rotateY(Math.PI / 4), blackIron); cap.position.y = .26 * s; g.add(cap);
     const ring = new THREE.Mesh(new THREE.BoxGeometry(.26 * s, .04 * s, .26 * s), blackIron); ring.position.y = .16 * s; g.add(ring);
     const base = new THREE.Mesh(new THREE.BoxGeometry(.24 * s, .05 * s, .24 * s), blackIron); base.position.y = -.14 * s; g.add(base);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(.2 * s, .28 * s, .2 * s), glassM()); g.add(gl);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(.2 * s, .28 * s, .2 * s), glassM(C.glass)); g.add(gl);
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.025 * s, .3 * s, .025 * s), blackIron); p.position.set(x * .105 * s, 0, z * .105 * s); g.add(p); }
-    const f = fire(.32 * s, { seed: Math.random() * 10, i: 3.5 }); f.position.y = -.12 * s; f.userData.flameish = true; g.add(f);
-    const halo = glow('#ffab55', 2.6 * s, 1); g.add(halo);
+    const f = fire(.32 * s, { seed: Math.random() * 10, i: 3.5 }); f.position.y = -.12 * s; f.userData.flameish = true; f.material.color.multiply(new THREE.Color(...C.flame)); g.add(f);
+    const halo = glow(C.halo, 2.6 * s, 1); g.add(halo);
     g.traverse(m => { if (m.isMesh) { m.castShadow = false; } });
     g.userData = { glass: gl, flame: f, halo };
     return g;
   }
   function makeLamp(id, o) {
-    const L = { id, on: false, R: o.R, I: o.I, kind: o.kind, carried: false };
+    const L = { id, on: false, R: o.R, LR: o.LR ?? o.R, I: o.I, kind: o.kind, carried: false, col: o.col || 'amber' };
     L.group = new THREE.Group(); L.group.position.copy(o.base); scene.add(L.group);
     if (o.kind === 'post' || o.kind === 'great') {
       const H = o.h;
@@ -172,7 +179,7 @@ export function buildWorld(Q) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(o.arm, .05, .05).translate(o.arm / 2, 0, 0), blackIron); arm.position.y = H - .05; L.group.add(arm);
       if (o.kind === 'great') { for (const k of [-1, 1]) { const a2 = new THREE.Mesh(new THREE.BoxGeometry(.6, .05, .05).translate(.3, 0, 0), blackIron); a2.position.y = H - .05; a2.rotation.y = k * 2.2; L.group.add(a2); }
         const fin = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), brass); fin.position.y = H + .12; L.group.add(fin); }
-      L.lan = lantern(o.scale ?? 1); L.lan.position.set(o.arm, H - .05 - .32 * (o.scale ?? 1), 0); L.group.add(L.lan);
+      L.lan = lantern(o.scale ?? 1, L.col); L.lan.position.set(o.arm, H - .05 - .32 * (o.scale ?? 1), 0); L.group.add(L.lan);
     } else if (o.kind === 'pulley') {   // a lamp on a rope: it can hang high (short shadows) or low (long shadows)
       const H = o.h;
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.08, .11, H, 8).translate(0, H / 2, 0), blackIron); post.castShadow = true; L.group.add(post);
@@ -180,30 +187,34 @@ export function buildWorld(Q) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(o.arm + .1, .06, .06).translate(o.arm / 2, 0, 0), blackIron); arm.position.y = H - .08; L.group.add(arm);
       const wheel = new THREE.Mesh(new THREE.TorusGeometry(.09, .025, 4, 12), brass); wheel.position.set(o.arm, H - .16, 0); L.group.add(wheel);
       const crank = new THREE.Mesh(new THREE.TorusGeometry(.12, .02, 4, 10), brass); crank.position.set(.1, 1.0, .06); L.group.add(crank);
-      L.lan = lantern(1); L.group.add(L.lan);
+      L.lan = lantern(1, L.col); L.group.add(L.lan);
       const rope = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 4).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ color: '#8a7650', roughness: 1 })); rope.position.set(o.arm, H - .16, 0); L.group.add(rope);
       L.high = H - .55; L.low = 1.3; L.h = L.high; L.lowered = false;
       L.setH = h => { L.h = h; L.lan.position.set(o.arm, h, 0); rope.scale.y = Math.max(.01, H - .16 - h - .28); };
       L.setH(L.high);
     } else {   // portable: a hand lamp that hangs on hooks
-      L.lan = lantern(.9); L.lan.position.set(0, 1.12, 0); L.group.add(L.lan);
+      L.lan = lantern(.9, L.col); L.lan.position.set(0, 1.12, 0); L.group.add(L.lan);
       const bail = new THREE.Mesh(new THREE.TorusGeometry(.09, .012, 4, 10, Math.PI), blackIron); bail.position.y = 1.4; L.group.add(bail);
     }
     L.flamePos = () => L.lan.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -.02, 0));
-    L.light = new THREE.PointLight('#ffa04a', 0, o.R, 1.35);
-    L.light.castShadow = true; const sm = Q.mobile ? 256 : 512; L.light.shadow.mapSize.set(sm, sm); L.light.shadow.bias = -.004; L.light.shadow.normalBias = .02; L.light.shadow.camera.near = .12; L.light.shadow.radius = 2;
-    scene.add(L.light);
+    // the lamp's light is a description; real lights come from a small pool given to the nearest lit lamps
+    L.light = { position: new THREE.Vector3(), intensity: 0, color: new THREE.Color(LCOL[L.col].light) };
     // a faint cone of light falling through the fog under the lamp
-    L.beam = shaft(1, .1, 1, '#ffb466', { k: .12, fall: 1.4 }); L.beam.renderOrder = 6; scene.add(L.beam); W.under.hide.push(L.beam);
+    L.beam = shaft(1, .1, 1, LCOL[L.col].beam, { k: .12, fall: 1.4 }); L.beam.renderOrder = 6; scene.add(L.beam); W.under.hide.push(L.beam);
     scene.updateMatrixWorld(true);
-    L.gl = grid.addLamp(L.flamePos(), o.R);
+    L.gl = grid.addLamp(L.flamePos(), o.R, L.col);
     L.sync = () => { L.group.updateMatrixWorld(true); const p = L.flamePos(); L.light.position.copy(p); grid.setLamp(L.gl, L.on && !L.carried, p); };
     L.sync();
     W.lamps[id] = L; return L;
   }
+  const SHN = Q.mobile ? 3 : 4, PLN = Q.mobile ? 2 : 4, sm = Q.mobile ? 256 : 512;
+  W.pool = [...Array(SHN + PLN)].map((_, i) => { const l = new THREE.PointLight('#ffa04a', 0, 10, 1.35);
+    if (i < SHN) { l.castShadow = true; l.shadow.mapSize.set(sm, sm); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.camera.near = .12; l.shadow.radius = 2; l.shadow.autoUpdate = false; }
+    l.position.set(0, -50, 0); scene.add(l); return l; });
+  W.SHN = SHN;
   makeLamp('A', { kind: 'post', base: new THREE.Vector3(-7.85, 0, 5.5), h: 1.75, arm: .32, R: 10, I: 22 });
   makeLamp('B', { kind: 'portable', base: new THREE.Vector3(8.6, 0, 6.5), R: 12.5, I: 26 });
-  makeLamp('G', { kind: 'great', base: new THREE.Vector3(12.5, 0, -4.9), h: 3.6, arm: -.55, scale: 1.6, R: 14, I: 60 });
+  makeLamp('G', { kind: 'great', base: new THREE.Vector3(12.5, 0, -4.9), h: 3.6, arm: -.55, scale: 1.6, R: 8.2, LR: 14, I: 60 });
   makeLamp('C', { kind: 'pulley', base: new THREE.Vector3(4.75, 0, -4.6), h: 3.8, arm: .45, R: 11, I: 24 });
 
   // the old lamp-keeper's statue: a stone owl on a plinth, by the cut
@@ -232,6 +243,84 @@ export function buildWorld(Q) {
   W.hooks[0].lamp = W.lamps.B; W.lamps.B.hook = W.hooks[0];
   W.lamps.B.group.position.copy(W.hooks[0].pos); W.lamps.B.sync();
 
+  // —————————— Bellmarket: the district behind Lamp Square's east gate ——————————
+  // The gate opens when the great lamp is lit. Past it: Mags the glazier's stall, a market wall, a plaza with an obelisk,
+  // a moat, and the bell tower court. Rose lamps throw rose shadows, and those only hold Wick when his lantern wears rose glass.
+  W.notes = []; W.folk = [];
+  const note = (id, x, z, y = .9, ry = 0) => { const P = new PX(10, 12); P.fill((u, v) => (u === 0 || v === 0 || u === 9 || v === 11) ? hex('#8a6a3c') : (v % 2 === 0 && u > 1 && u < 8 && h2(u, v, 3) > .25) ? hex('#6a4a2a') : hex(h2(u, v, 9) > .9 ? '#d8bc88' : '#ead4a0'));
+    P.set(5, 0, '#c03030'); const m = new THREE.Mesh(new THREE.PlaneGeometry(.34, .41), new THREE.MeshStandardMaterial({ map: texOf(P.done()), roughness: .9, side: THREE.DoubleSide, emissive: '#3a2a10', emissiveIntensity: .25 }));
+    m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; scene.add(m); const N = { id, pos: new THREE.Vector3(x, 0, z), mesh: m, read: false }; W.notes.push(N); return N; };
+  // east gate of Lamp Square: two stone pillars and an iron gate that swings open
+  { const pm = mat(rock(48, 48, { seed: 51, cols: ['#1c1a22', '#2e2b34', '#423e48', '#58535e', '#706a74'] }));
+    for (const [z0, z1] of [[-7.3, -6.0], [-3.2, -2.3]]) { const b = mesh(new THREE.BoxGeometry(.6, 2.6, z1 - z0).translate(14.1, 1.3, (z0 + z1) / 2), pm); add(b); add(mesh(new THREE.BoxGeometry(.8, .2, z1 - z0 + .2).translate(14.1, 2.7, (z0 + z1) / 2), kerb)); occ([13.8, 0, z0, 14.4, 2.6, z1]); }
+    const arch = mesh(new THREE.BoxGeometry(.5, .35, 3.0).translate(14.1, 2.65, -4.6), pm); add(arch);
+    const bars = new THREE.MeshStandardMaterial({ color: '#1a1a22', roughness: .5, metalness: .6 });
+    W.gateLeaves = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(14.1, 0, s < 0 ? -6.0 : -3.2);
+      const len = 1.4; for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, 2.1, .05), bars); b.position.set(0, 1.05, -s * (.12 + i * .23)); b.castShadow = true; g.add(b); }
+      for (const y of [.25, 1.1, 2.0]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, len), bars); r.position.set(0, y, -s * len / 2); r.castShadow = true; g.add(r); }
+      scene.add(g); return { g, s }; });
+    W.openGate = k => W.gateLeaves.forEach(({ g, s }) => { g.rotation.y = s * k * 1.75; });
+    // the south bank stops at a garden wall
+    add(mesh(new THREE.BoxGeometry(.5, 2.2, 7.6).translate(14.1, 1.1, 5.8), wallM)); add(mesh(new THREE.BoxGeometry(.7, .16, 7.8).translate(14.1, 2.25, 5.8), kerb)); occ([13.85, 0, 2.0, 14.35, 2.2, 9.6]);
+    // the last row of houses closes the court
+    add(mesh(new THREE.BoxGeometry(1.0, 2.4, 9.6).translate(30.2, 1.2, -4.6), wallM)); occ([29.6, 0, -9.4, 30.8, 2.4, -2.0]); }
+  // Mags the glazier's stall: a counter, a striped awning, and panes of coloured glass catching the light
+  const awn = (a, b) => { const P = new PX(32, 16); P.fill((x, y) => { const c = ((x >> 2) % 2) ? a : b, v = .55 + (h2(x, y, 6) - .5) * .25 - (y > 12 ? .2 : 0); return ramp([hex(c).map(q => q * .45 | 0), hex(c).map(q => q * .75 | 0), hex(c)])(v, x, y); });
+    for (let x = 0; x < 32; x++) if (x % 4 === 1) { P.set(x, 15, [0, 0, 0], 0); } return texOf(P.done()); };
+  const stall = (x, z, w, d, A, B, panes) => { const g = new THREE.Group(); g.position.set(x, 0, z);
+    g.add(mesh(new THREE.BoxGeometry(w, 1.0, d).translate(0, .5, 0), plankM()));
+    g.add(mesh(new THREE.BoxGeometry(w + .1, .07, d + .1).translate(0, 1.03, 0), kerb));
+    for (const k of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(.08, 2.3, .08).translate(k * (w / 2 - .04), 1.15, -d / 2 + .04), plankM()));
+    const aw = new THREE.Mesh(new THREE.PlaneGeometry(w + .3, 1.3), new THREE.MeshStandardMaterial({ map: awn(A, B), alphaTest: .5, side: THREE.DoubleSide, roughness: .9 }));
+    aw.position.set(0, 2.15, .05); aw.rotation.x = -1.05; aw.castShadow = true; g.add(aw);
+    (panes || []).forEach((c, i) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(.26, .34), new THREE.MeshStandardMaterial({ color: '#201820', emissive: c, emissiveIntensity: .9, transparent: true, opacity: .85, side: THREE.DoubleSide }));
+      q.position.set(-w / 2 + .3 + i * (w - .6) / Math.max(1, panes.length - 1), 1.62, .15); g.add(q); W.anim.push(t => { q.rotation.y = Math.sin(t * .8 + i * 1.7) * .35; q.material.emissiveIntensity = .7 + .3 * Math.sin(t * 1.1 + i); }); });
+    add(g); occ([x - w / 2, 0, z - d / 2, x + w / 2, 1.05, z + d / 2]); return g; };
+  stall(16.4, -6.6, 2.2, .8, '#c84a7a', '#e8d6b0', ['#ff5a9a', '#ffb050', '#6ad0ff', '#ff5a9a', '#b8ff7a']);
+  W.magsAt = new THREE.Vector3(17.85, 0, -5.95);
+  // the fruit cart: its rose shadow leads to the market wall
+  { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(.8, .7, 1.0).translate(0, .55, 0), plankM())); g.add(mesh(new THREE.BoxGeometry(.9, .5, 1.1).translate(0, .95, 0).scale(1, 1, 1), plankM()));
+    for (const k of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .06, 12).rotateX(Math.PI / 2), blackIron); wh.position.set(0, .32, k * .52); wh.castShadow = true; g.add(wh); }
+    const fr = new PX(16, 8); fr.fill((u, v) => v < 2 && h2(u, v, 8) > .5 ? null : hex(['#c8402a', '#e8a030', '#8ab83a', '#d86a2a'][(u * 7 + v * 3) % 4]).map(q => q * (.6 + .4 * h2(u, v, 2)) | 0));
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(.85, .35), new THREE.MeshLambertMaterial({ map: texOf(fr.done()), alphaTest: .5 })); f.position.set(0, 1.28, 0); f.rotation.x = -1.2; g.add(f);
+    g.position.set(20.1, 0, -4.0); add(g); occ([19.65, 0, -4.55, 20.55, 1.2, -3.45]); }
+  { const st = (x, z, s) => { const c = crate(s); c.position.set(x, 0, z); add(c); occ([x - s / 2, 0, z - s / 2, x + s / 2, s, z + s / 2]); }; st(18.0, -6.9, .6); st(15.1, -7.0, .5); }
+  // the market wall: too tall to see over, with a gate that hasn't opened in years
+  { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(.4, 2.2, 5.05).translate(21.4, 1.1, -4.78), wallM)); g.add(mesh(new THREE.BoxGeometry(.6, .16, 5.2).translate(21.4, 2.25, -4.78), kerb));
+    const dr = mesh(new THREE.BoxGeometry(.46, 1.8, 1.2).translate(21.4, .9, -4.6), mat(woodPlanks(48, 48, { pw: 5, len: 48, seed: 29, cols: ['#1c110c', '#311e14', '#4a2e1c', '#643f26', '#7c5233'] })), { swap: true }); g.add(dr);
+    add(g); occ([21.2, 0, -7.3, 21.6, 2.2, -2.25]); W.marketGate = new THREE.Vector3(21.4, 0, -4.6); }
+  // Bell Plaza: an obelisk, a mooring post standing in the moat, and two lamps
+  const pm2 = mat(rock(48, 48, { seed: 61, cols: ['#1e1c24', '#302d36', '#45414a', '#5c5760', '#78727a'] }));
+  W.OB = [22.9, 0, -5.6, 23.5, 1.1, -5.0];
+  { const g = new THREE.Group(), [a, , c, b, h, d] = W.OB, cx = (a + b) / 2, cz = (c + d) / 2;
+    g.add(mesh(new THREE.BoxGeometry(b - a, .25, d - c).translate(cx, .12, cz), kerb)); g.add(mesh(new THREE.BoxGeometry((b - a) * .7, h - .25, (d - c) * .7).translate(cx, .25 + (h - .25) / 2, cz), pm2));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry((b - a) * .5, .5, 4).rotateY(Math.PI / 4), pm2); tip.position.set(cx, h + .22, cz); tip.castShadow = true; g.add(tip); add(g); occ(W.OB); }
+  W.MP = [24.47, 0, -5.2];
+  { const [x, , z] = W.MP, g = new THREE.Group(); for (const [a, b, r] of [[-.1, -.08, .13], [.11, -.06, .12], [0, .12, .13]]) g.add(mesh(new THREE.CylinderGeometry(r, r + .03, 1.7 - Math.abs(a) * 2, 7).translate(x + a, WATER_Y + .85 - Math.abs(a), z + b), plankM()));
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(.2, .03, 4, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8a7650', roughness: 1 })); rope.position.set(x, .7, z); g.add(rope);
+    add(g); occ([x - .25, WATER_Y, z - .22, x + .25, 1.1, z + .25]); }
+  // the bell tower: open belfry, a bronze bell, and the Bell Lamp at its foot
+  { const tw = new THREE.Group(), x = 27.9, z = -6.4, wv = 1.9;
+    tw.add(box(wv, 7.2, wv, MM.wall2)); tw.position.set(x, 0, z);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = box(.28, 2.0, .28, MM.wall2); c.position.set(a * (wv / 2 - .14), 7.2, b * (wv / 2 - .14)); tw.add(c); }
+    const cap = box(wv + .3, .3, wv + .3, MM.beam); cap.position.y = 9.2; tw.add(cap);
+    const r = new THREE.Mesh(new THREE.ConeGeometry(wv * .9, 2.4, 4).rotateY(Math.PI / 4), MM.roof3); r.position.y = 10.7; r.castShadow = true; tw.add(r);
+    const bronze = new THREE.MeshStandardMaterial({ color: '#8a6a30', roughness: .35, metalness: .85, emissive: '#ffb050', emissiveIntensity: 0 });
+    const pts = [[0, 0], [.55, 0], [.52, .1], [.42, .35], [.34, .8], [.3, 1.0], [.12, 1.1], [0, 1.12]].map(([a, b]) => new THREE.Vector2(a, b));
+    const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), bronze); const piv = new THREE.Group(); piv.position.y = 8.85; bell.position.y = -1.1; piv.add(bell); tw.add(piv);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(.5, 20), new THREE.MeshStandardMaterial({ color: '#e8d6a0', emissive: '#ffcf7a', emissiveIntensity: .35 })); face.position.set(0, 5.6, wv / 2 + .01); tw.add(face);
+    add(tw); occ([x - wv / 2, 0, z - wv / 2, x + wv / 2, 9, z + wv / 2]); W.bell = { piv, mat: bronze, face }; }
+  makeLamp('M1', { kind: 'post', base: new THREE.Vector3(15.2, 0, -2.9), h: 1.75, arm: .32, R: 3.0, LR: 8, I: 20 });
+  makeLamp('R1', { kind: 'post', base: new THREE.Vector3(18.7, 0, -3.1), h: 1.65, arm: .3, R: 4.6, LR: 7, I: 20, col: 'rose' });
+  makeLamp('M2', { kind: 'post', base: new THREE.Vector3(21.95, 0, -5.3), h: 2.6, arm: .3, R: 4.0, LR: 7, I: 20 });
+  makeLamp('R2', { kind: 'post', base: new THREE.Vector3(21.9, 0, -3.0), h: 2.57, arm: .3, R: 5.8, LR: 7, I: 20, col: 'rose' });
+  makeLamp('BL', { kind: 'great', base: new THREE.Vector3(26.5, 0, -3.5), h: 3.0, arm: .5, scale: 1.4, R: 6, LR: 12, I: 50 });
+  W.lamps.M1.on = true; W.lamps.M1.sync();
+  // notes left about the town, and the two people still awake
+  note('decree', 13.35, -7.1, 1.25); note('child', 17.9, -6.6, 1.05); note('log', 22.0, -7.1, 1.2); note('ostrel', 26.2, -4.9, .25, 0);
+  W.notes[3].mesh.rotation.x = -Math.PI / 2 + .2;
+  W.hobbAt = new THREE.Vector3(11.4, 0, -6.7);
+
   // —— Houses on the north bank (windows face the canal) ——
   const H1 = [
     { x: -11.2, z: -10.2, w: 4.6, d: 4.2, h: 4.4, wall: 'wall', roof: 'roof', door: 1.2, windows: [[-1.2, 1.9]], upper: [[-1.0, 3.4], [1.1, 3.4]] },
@@ -241,6 +330,10 @@ export function buildWorld(Q) {
     { x: 10.4, z: -10.2, w: 5.0, d: 4.2, h: 4.6, wall: 'wall3', roof: 'roof', door: 1.3, windows: [[-1.2, 1.9]], upper: [[-1, 3.5], [1.1, 3.5]] },
     { x: 15.2, z: -9.4, w: 4.2, d: 4.4, h: 3.8, wall: 'wall2', roof: 'roof2', windows: [[0, 2.0]] },
     { x: -16, z: -9.6, w: 4.4, d: 4.0, h: 4.2, wall: 'wall', roof: 'roof2', windows: [[0, 2.0]] },
+    // Bellmarket
+    { x: 19.8, z: -9.7, w: 4.6, d: 4.6, h: 4.8, wall: 'wall2', roof: 'roof3', door: -1.2, windows: [[1.1, 1.9]], upper: [[-1, 3.6], [1.1, 3.6]] },
+    { x: 24.6, z: -10.0, w: 4.8, d: 4.8, h: 5.6, wall: 'wall', roof: 'roof2', windows: [[-1.1, 1.9]], upper: [[-1.1, 4.0], [1.1, 4.0]] },
+    { x: 32.4, z: -5.6, w: 4.0, d: 6.6, h: 3.6, wall: 'wall3', roof: 'roof', windows: [] },
   ];
   for (const o of H1) { const hh = house(o); add(hh); hh.userData.windows.forEach(q => { q.material = q.material.clone(); q.material.emissiveIntensity = .0; W.windows.push(q); }); occ([o.x - o.w / 2, 0, o.z - o.d / 2, o.x + o.w / 2, o.h, o.z + o.d / 2]); }
   // a few windows already lit (somebody is home)
@@ -358,11 +451,11 @@ export function buildWorld(Q) {
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       void main(){ vec2 p = floor(vW.xz * 6.) / 6.; float a = n(p * .35 + vec2(t * .05, t * .02)) * .6 + n(p * .9 - vec2(t * .08, 0.)) * .4;
-        a = smoothstep(.45, .9, a) * k * (1. - smoothstep(9., 16., abs(vW.x))); gl_FragColor = vec4(col * a, a); }` });
-  for (const [y, s] of [[.25, 1], [.9, 1.3]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(36, 24).rotateX(-Math.PI / 2), mistM); m.position.set(0, y, -1); m.renderOrder = 5; scene.add(m); W.under.hide.push(m); }
+        a = smoothstep(.45, .9, a) * k * (1. - smoothstep(14., 24., abs(vW.x - 8.))); gl_FragColor = vec4(col * a, a); }` });
+  for (const [y, s] of [[.25, 1], [.9, 1.3]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 24).rotateX(-Math.PI / 2), mistM); m.position.set(8, y, -1); m.renderOrder = 5; scene.add(m); W.under.hide.push(m); }
   W.mistU = mistU;
   const motes = particles(Q.mobile ? 60 : 140, (i, t, o) => {
-    const r = mulberry(i * 7 + 1), L = [W.lamps.A, W.lamps.B, W.lamps.C, W.lamps.G][i % 4], p = L.light.position, on = L.on ? 1 : 0;
+    const r = mulberry(i * 7 + 1), LL = Object.values(W.lamps), L = LL[i % LL.length], p = L.light.position, on = L.on ? 1 : 0;
     const a = r() * 6.28 + t * (.1 + r() * .2), rad = .3 + r() * 2.2, y = ((r() * 3 + t * (.1 + r() * .15)) % 3);
     o.x = p.x + Math.cos(a) * rad; o.z = p.z + Math.sin(a) * rad; o.y = Math.max(.05, p.y - 1 + y); o.a = on * (.35 + .65 * Math.sin(t * 2 + i) ** 2) * (1 - y / 3) * (1 - rad / 2.6);
     o.s = .025 + r() * .02; o.r = 1; o.g = .7; o.b = .35; }, { scale: 1 });
@@ -370,15 +463,23 @@ export function buildWorld(Q) {
 
   W.update = (t, cam) => {
     SK.u.k.value = 1; ST.material.uniforms.t.value = t; wu.t.value = t; wu.camPos.value.copy(cam.position); mistU.t.value = t;
-    const ls = [W.lamps.A, W.lamps.B, W.lamps.C, W.lamps.G];
+    const ls = Object.values(W.lamps);
     ls.forEach((L, i) => {
       const k = L.on ? flick(t, i * 3.1) : 0; L.fl = k;
       L.light.intensity = L.I * k * (L.carried ? .7 : 1) * (L.boost ?? 1);
       const fp = L.light.position, bh = Math.max(.3, fp.y - .1); L.beam.visible = L.on && !L.carried; L.beam.position.set(fp.x, fp.y - .1, fp.z); L.beam.scale.set(.25 + bh * .5, bh, .25 + bh * .5); L.beam.material.uniforms.k.value = .2 * k; L.beam.material.uniforms.t.value = t;
       const d = L.lan.userData; d.glass.material.emissiveIntensity = 2.2 * k; d.flame.visible = L.on; d.flame.userData.update(t, null, k); d.halo.material.opacity = .55 * k; d.halo.visible = L.on;
-      const p = L.light.position; wu.lp.value[i].set(p.x, p.y, p.z, L.on ? k : 0);
     });
-    W.winLights.forEach((l, i) => { if (i < 4) wu.lp.value[4 + i].set(l.position.x, l.position.y, l.position.z, l.intensity / 9); });
+    // hand the real lights to the lit lamps nearest the focus; shadow maps redraw only when their lamp changes or something moves near it
+    const f = W.focus || cam.position, lit = ls.filter(L => L.on && L.light.intensity > .01).sort((a, b) => a.light.position.distanceToSquared(f) - b.light.position.distanceToSquared(f));
+    W.pool.forEach((PL, i) => { const L = lit[i];
+      if (!L) { PL.intensity = 0; if (PL.userData.L) { PL.userData.L = null; if (PL.castShadow) PL.shadow.needsUpdate = true; } return; }
+      const changed = PL.userData.L !== L || PL.position.distanceToSquared(L.light.position) > 1e-6;
+      PL.userData.L = L; PL.position.copy(L.light.position); PL.color.copy(L.light.color); PL.intensity = L.light.intensity; PL.distance = L.LR;
+      if (PL.castShadow) { const near = (W.movers || []).some(m => Math.hypot(m.x - PL.position.x, m.z - PL.position.z) < L.R + 1);
+        PL.shadow.needsUpdate = changed || (near && (!Q.mobile || (W.frame + i) % 2 === 0)); } });
+    for (let i = 0; i < 6; i++) { const L = lit[i]; const p = L ? L.light.position : null; wu.lp.value[i].set(p ? p.x : 0, p ? p.y : 0, p ? p.z : 0, L ? L.fl : 0); }
+    W.winLights.forEach((l, i) => { if (i < 2) wu.lp.value[6 + i].set(l.position.x, l.position.y, l.position.z, l.intensity / 9); });
     for (const f of W.anim) f(t);
   };
   return W;

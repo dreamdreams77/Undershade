@@ -47,4 +47,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ----
-Wick's and the Snuffer's sprite sheets (wick.png, wick_em.png, snuffer.png, snuffer_em.png) were drawn by tools/wick.py and tools/snuffer.py with the Ember art toolkit from EmberCrown (pix.py, biped.py, faces.py), MIT License, Copyright (c) 2026 dreamdreams77.
+Wick's, the Snuffer's and the townsfolk's sprite sheets (wick.png, wick_em.png, snuffer.png, snuffer_em.png, folk.png) were drawn by tools/wick.py, tools/snuffer.py and tools/townsfolk.py with the Ember art toolkit from EmberCrown (pix.py, biped.py, faces.py), MIT License, Copyright (c) 2026 dreamdreams77.

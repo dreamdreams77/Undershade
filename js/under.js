@@ -27,6 +27,8 @@ function staticMat(grid, map) {
           } else if (g.r > .5) {                       // lamp shadow: solid paper ground, with a fine ink grain
             on = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453) < .975 ? 1. : 0.;
             vec2 f = fract(vW.xz * 12.);
+          } else if (g.r > .15) {                      // the other glass's shadow: a sparse paper lattice, there if you change glass
+            on = (mod(c.x + c.y, 4.) < 1. && mod(c.x - c.y + uT * 0., 4.) < 1.) ? 1. : 0.;
           } else if (g.b > .5) {                       // water in the light: ink, slow paper ripples
             float w = sin(vW.x * 1.6 + uT * 1.1 + sin(vW.z * 2.7 + uT * .7) * 1.4);
             on = (mod(c.y, 5.) < 1. && w > .55 && bayer(c) < .7) ? 1. : 0.;

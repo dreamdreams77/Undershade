@@ -1,6 +1,8 @@
 # Undershade
 
-A small playable slice of a lantern-lit miniature canal town. You play Wick, a lamplighter carrying the last lit lantern. Every lamp you light throws real shadows, and in the underside, a flat two-colour world, those shadows are solid ground. You light, move, raise and lower lamps to stretch shadows into bridges, and keep out of sight of the two Snuffers, the night wardens who put lamps out. Six slivers of shade-glass are hidden in places that only exist in the underside.
+A small playable slice of a lantern-lit miniature canal town. You play Wick, a lamplighter carrying the last lit lantern. Every lamp you light throws real shadows, and in the underside, a flat two-colour world, those shadows are solid ground. You light, move, raise and lower lamps to stretch shadows into bridges, and keep out of sight of the two Snuffers, the night wardens who put lamps out.
+
+Lighting the great lamp opens the gate to Bellmarket, the third district. There Mags the glazier gives Wick rose glass: rose lamps throw rose shadows, which only hold you while your lantern wears rose glass, and you can change glass mid-shadow where the two colours cross. Eight slivers of shade-glass are hidden in the underside; Mags grinds them into lantern upgrades (a longer burn, a shadow dash, a hooded flame). Notes around the town and two townsfolk tell why the lamps went out. The slice ends when the Bell Lamp is lit and the bell rings again.
 
 **Play:** open `index.html` through any static web server (for example `python3 -m http.server`), on a computer or a phone.
 
@@ -9,6 +11,7 @@ A small playable slice of a lantern-lit miniature canal town. You play Wick, a l
 | Move | WASD / arrows | Drag on the left side |
 | Act (light, take, hang, lower) | E / Space | ACT |
 | Sink / rise | Q | SINK / RISE |
+| Change lantern glass (once you have rose glass) | G | GLASS |
 | Pause | Esc / P | II button |
 
 ## How it's built
@@ -19,8 +22,9 @@ A small playable slice of a lantern-lit miniature canal town. You play Wick, a l
 - `js/post.js`: depth of field with a tilt-shift band, bloom, grade, a dithered ink wipe and the two-ink snap. Adapted from Lemo-Opuscar.
 - `js/px.js`, `js/kit.js`, `js/fx.js`: pixel textures, town pieces and atmosphere, adapted from Lemo-Opuscar's hd-2d demo.
 - `js/npc.js`: the Snuffers.
+- `js/audio.js`: all sound is generated in WebAudio: canal water, a music box over a slow pad, hiss from the nearest lamps panned by position, Snuffer footsteps that get louder as they near, an FM-style bronze bell, and one low-pass that muffles everything in the underside.
 - `js/feel.js`: contact shadows, dust, sparks, moths, the sink ring, pickups and the closing sky lanterns.
 - Progress saves in the browser (`localStorage`), so Continue picks up at the last checkpoint.
-- `tools/wick.py`, `tools/snuffer.py`: the sprite sheets, drawn with EmberCrown's Ember art toolkit (`python3 tools/wick.py <EmberCrown>/tools/ember_art .`).
+- `tools/wick.py`, `tools/snuffer.py`, `tools/townsfolk.py`: the sprite sheets, drawn with EmberCrown's Ember art toolkit (`python3 tools/wick.py <EmberCrown>/tools/ember_art .`).
 
 Credits and licences are in `LICENSES.txt`.

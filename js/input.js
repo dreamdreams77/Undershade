@@ -3,7 +3,7 @@ export class Input {
   constructor(el, ui) {
     this.keys = new Set(); this.stick = { x: 0, y: 0, id: null, ox: 0, oy: 0 }; this.pressed = new Set(); this.touchUsed = false;
     addEventListener('keydown', e => { if (e.repeat) return; const k = e.key.toLowerCase(); this.keys.add(k);
-      if (['e', ' ', 'enter'].includes(k)) this.pressed.add('act'); if (['q', 'shift', 'x', 'f'].includes(k)) this.pressed.add('sink');
+      if (['e', ' ', 'enter'].includes(k)) this.pressed.add('act'); if (['q', 'shift', 'x', 'f'].includes(k)) this.pressed.add('sink'); if (k === 'g' || k === 'r') this.pressed.add('glass');
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     addEventListener('blur', () => this.keys.clear());
@@ -23,7 +23,7 @@ export class Input {
     });
     const end = e => { if (e.pointerId !== this.stick.id) return; this.stick.id = null; this.stick.x = this.stick.y = 0; base.classList.remove('on'); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    for (const [btn, name] of [[ui.btnAct, 'act'], [ui.btnSink, 'sink']]) {
+    for (const [btn, name] of [[ui.btnAct, 'act'], [ui.btnSink, 'sink'], [ui.btnGlass, 'glass']]) { if (!btn) continue;
       btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.touchUsed = this.touchUsed || e.pointerType !== 'mouse'; this.pressed.add(name); btn.classList.add('down'); });
       const up = () => btn.classList.remove('down'); btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up);
     }
