@@ -471,12 +471,14 @@ export function buildWorld(Q) {
       const d = L.lan.userData; d.glass.material.emissiveIntensity = 2.2 * k; d.flame.visible = L.on; d.flame.userData.update(t, null, k); d.halo.material.opacity = .55 * k; d.halo.visible = L.on;
     });
     // hand the real lights to the lit lamps nearest the focus; shadow maps redraw only when their lamp changes or something moves near it
+    // only movers that actually moved this frame force a shadow redraw: an idle Wick or a waiting Snuffer costs nothing
+    const mv = (W.movers || []).filter((m, i) => { const q = (W._mp || (W._mp = []))[i] || (W._mp[i] = m.clone().add(new THREE.Vector3(1, 0, 0))); const moved = q.distanceToSquared(m) > 1e-6; q.copy(m); return moved; });
     const f = W.focus || cam.position, lit = ls.filter(L => L.on && L.light.intensity > .01).sort((a, b) => a.light.position.distanceToSquared(f) - b.light.position.distanceToSquared(f));
     W.pool.forEach((PL, i) => { const L = lit[i];
       if (!L) { PL.intensity = 0; if (PL.userData.L) { PL.userData.L = null; if (PL.castShadow) PL.shadow.needsUpdate = true; } return; }
       const changed = PL.userData.L !== L || PL.position.distanceToSquared(L.light.position) > 1e-6;
       PL.userData.L = L; PL.position.copy(L.light.position); PL.color.copy(L.light.color); PL.intensity = L.light.intensity; PL.distance = L.LR;
-      if (PL.castShadow) { const near = (W.movers || []).some(m => Math.hypot(m.x - PL.position.x, m.z - PL.position.z) < L.R + 1);
+      if (PL.castShadow) { const near = mv.some(m => Math.hypot(m.x - PL.position.x, m.z - PL.position.z) < L.R + 1);
         PL.shadow.needsUpdate = changed || (near && (!Q.mobile || (W.frame + i) % 2 === 0)); } });
     for (let i = 0; i < 6; i++) { const L = lit[i]; const p = L ? L.light.position : null; wu.lp.value[i].set(p ? p.x : 0, p ? p.y : 0, p ? p.z : 0, L ? L.fl : 0); }
     W.winLights.forEach((l, i) => { if (i < 2) wu.lp.value[6 + i].set(l.position.x, l.position.y, l.position.z, l.intensity / 9); });

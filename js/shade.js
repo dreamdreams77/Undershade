@@ -12,7 +12,7 @@ export class ShadeGrid {
     const N = this.W * this.H;
     this.surf = new Float32Array(N); this.water = new Uint8Array(N); this.solid = new Uint8Array(N);
     this.shadow = new Uint8Array(N); this.other = new Uint8Array(N); this.lit = new Float32Array(N);
-    this.occ = []; this.glass = 'amber';       // {b:[x0,y0,z0,x1,y1,z1], walk:boolean}
+    this.occ = []; this.glass = 'amber'; this._full = true;       // {b:[x0,y0,z0,x1,y1,z1], walk:boolean}
     this.lamps = [];     // {p:Vector3, R, on, vis:Float32Array|null, blk:Uint8Array|null, dirty}
     this.data = new Uint8Array(N * 4);
     this.tex = new THREE.DataTexture(this.data, this.W, this.H, THREE.RGBAFormat);
@@ -64,17 +64,19 @@ export class ShadeGrid {
         else { const f = 1 - Math.sqrt(d2) / R; L.vis[k] = f * f * (3 - 2 * f); }
       }
     }
-    L.dirty = false;
+    L.rect = [i0, i1, j0, j1]; L.dirty = false;
   }
   update() {
-    let any = false;
-    for (const L of this.lamps) if (L.on && L.dirty) { this._lamp(L); any = true; }
+    // only the cells a changed lamp covers (before and after the change) are recombined: cheap enough for phones
+    let any = false, r = this._full ? [0, this.W - 1, 0, this.H - 1] : null;
+    const grow = q => { if (!q) return; if (!r) r = q.slice(); else { r[0] = Math.min(r[0], q[0]); r[1] = Math.max(r[1], q[1]); r[2] = Math.min(r[2], q[2]); r[3] = Math.max(r[3], q[3]); } };
+    for (const L of this.lamps) if (L.dirty || L._was !== L.on) { grow(L.rect); if (L.on) this._lamp(L); else L.dirty = false; grow(L.rect); L._was = L.on; any = true; }
     if (!any && !this._force) return false;
-    this._force = false;
+    this._force = false; this._full = false; if (!r) return false;
     // shadows hold only in the colour of Wick's lantern glass: rose lamps make rose shadows, and only rose light can break them
     // the other glass's shadows are kept too, so the underside can show them faintly (R = 70) where a swap would hold
     const N = this.W * this.H, D = this.data, on = this.lamps.filter(L => L.on), mine = on.filter(L => L.col === this.glass), other = on.filter(L => L.col !== this.glass);
-    for (let k = 0; k < N; k++) {
+    for (let j = r[2]; j <= r[3]; j++) for (let k = j * this.W + r[0], ke = j * this.W + r[1]; k <= ke; k++) {
       let v = 0, vm = 0, vo = 0, b = 0, bo = 0; for (const L of mine) { const q = L.vis[k]; if (q > vm) vm = q; b |= L.blk[k]; } for (const L of other) { const q = L.vis[k]; if (q > vo) vo = q; bo |= L.blk[k]; }
       v = vm > vo ? vm : vo;
       const sh = b && vm === 0 ? 1 : 0, so = bo && vo === 0 ? 1 : 0; this.shadow[k] = sh; this.other[k] = so; this.lit[k] = v;
@@ -82,7 +84,7 @@ export class ShadeGrid {
     }
     this.tex.needsUpdate = true; return true;
   }
-  setGlass(c) { if (c !== this.glass) { this.glass = c; this._force = true; } }
+  setGlass(c) { if (c !== this.glass) { this.glass = c; this._force = true; this._full = true; } }
   setLamp(L, on, p) { if (p) { if (!L.p.equals(p)) L.dirty = true; L.p.copy(p); } if (L.on !== on) { L.on = on; L.dirty = true; this._force = true; } if (L.dirty) this._force = true; }
   // uniforms for shaders that read the grid
   get uniforms() { return { uGrid: { value: this.tex }, uGMin: { value: new THREE.Vector2(this.x0, this.z0) }, uGSize: { value: new THREE.Vector2(this.W / this.ppm, this.H / this.ppm) } }; }

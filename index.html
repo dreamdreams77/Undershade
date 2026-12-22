@@ -101,6 +101,8 @@ body.under.rose{--paper:#f6b4ca}
 .up span{white-space:nowrap;font-weight:700;color:#7a2a40}
 .up[disabled]{opacity:.55;cursor:default}.up.own{background:#d9f0c8}
 .up:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+#mapcard{background:#07050ce6}.mapwrap{width:min(920px,96vw);text-align:center}#map{position:static;inset:auto;width:100%;height:auto;margin:0 auto 4px;aspect-ratio:860/336;display:block;image-rendering:pixelated;border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14;background:#140e18}
+#mapinfo{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:12px 0 0;color:#d8c49a;font-size:14px}#mapinfo b{color:var(--paper)}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
 </style>
 </head>
@@ -129,12 +131,13 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="pausecard"><div>
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
-  <button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button></div>
+  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="story"><div class="parch"><b class="who" id="storywho"></b><div id="storytxt"></div><button class="btn" id="storyok">Go on</button></div></div>
 <div class="card" id="shop"><div class="parch"><b class="who">Mags, glazier</b><p id="shoptxt">Shade-glass from the underside. Bring me two pieces and I'll grind them into your lantern.</p>
   <div class="ups" id="ups"></div><button class="btn alt" id="shopok">Done</button></div></div>
+<div class="card" id="mapcard"><div class="mapwrap"><h2>The town</h2><canvas id="map"></canvas><div id="mapinfo"></div><button class="btn" id="mapok">Back</button></div></div>
 <div class="card" id="end"><div>
   <h1>The Bell<br><span>speaks</span></h1>
   <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
