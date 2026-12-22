@@ -214,7 +214,7 @@ export function buildWorld(Q) {
   W.SHN = SHN;
   makeLamp('A', { kind: 'post', base: new THREE.Vector3(-7.85, 0, 5.5), h: 1.75, arm: .32, R: 10, I: 22 });
   makeLamp('B', { kind: 'portable', base: new THREE.Vector3(8.6, 0, 6.5), R: 12.5, I: 26 });
-  makeLamp('G', { kind: 'great', base: new THREE.Vector3(12.5, 0, -4.9), h: 3.6, arm: -.55, scale: 1.6, R: 8.2, LR: 14, I: 60 });
+  makeLamp('G', { kind: 'great', base: new THREE.Vector3(12.5, 0, -4.9), h: 3.6, arm: -.55, scale: 1.6, R: 5.5, LR: 14, I: 60 });
   makeLamp('C', { kind: 'pulley', base: new THREE.Vector3(4.75, 0, -4.6), h: 3.8, arm: .45, R: 11, I: 24 });
 
   // the old lamp-keeper's statue: a stone owl on a plinth, by the cut
@@ -286,9 +286,9 @@ export function buildWorld(Q) {
     g.position.set(20.1, 0, -4.0); add(g); occ([19.65, 0, -4.55, 20.55, 1.2, -3.45]); }
   { const st = (x, z, s) => { const c = crate(s); c.position.set(x, 0, z); add(c); occ([x - s / 2, 0, z - s / 2, x + s / 2, s, z + s / 2]); }; st(18.0, -6.9, .6); st(15.1, -7.0, .5); }
   // the market wall: too tall to see over, with a gate that hasn't opened in years
-  { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(.4, 2.2, 5.05).translate(21.4, 1.1, -4.78), wallM)); g.add(mesh(new THREE.BoxGeometry(.6, .16, 5.2).translate(21.4, 2.25, -4.78), kerb));
+  { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(.4, 2.2, 5.3).translate(21.4, 1.1, -4.65), wallM)); g.add(mesh(new THREE.BoxGeometry(.6, .16, 5.45).translate(21.4, 2.25, -4.65), kerb));
     const dr = mesh(new THREE.BoxGeometry(.46, 1.8, 1.2).translate(21.4, .9, -4.6), mat(woodPlanks(48, 48, { pw: 5, len: 48, seed: 29, cols: ['#1c110c', '#311e14', '#4a2e1c', '#643f26', '#7c5233'] })), { swap: true }); g.add(dr);
-    add(g); occ([21.2, 0, -7.3, 21.6, 2.2, -2.25]); W.marketGate = new THREE.Vector3(21.4, 0, -4.6); }
+    add(g); occ([21.2, 0, -7.3, 21.6, 2.2, -2.0]); W.marketGate = new THREE.Vector3(21.4, 0, -4.6); }
   // Bell Plaza: an obelisk, a mooring post standing in the moat, and two lamps
   const pm2 = mat(rock(48, 48, { seed: 61, cols: ['#1e1c24', '#302d36', '#45414a', '#5c5760', '#78727a'] }));
   W.OB = [22.9, 0, -5.6, 23.5, 1.1, -5.0];
@@ -320,6 +320,44 @@ export function buildWorld(Q) {
   note('decree', 13.35, -7.1, 1.25); note('child', 17.9, -6.6, 1.05); note('log', 22.0, -7.1, 1.2); note('ostrel', 26.2, -4.9, .25, 0);
   W.notes[3].mesh.rotation.x = -Math.PI / 2 + .2;
   W.hobbAt = new THREE.Vector3(11.4, 0, -6.7);
+
+  // —————————— The lamp barge and Ostrel's garden ——————————
+  // A barge with a lamp that is never put out drifts up and down the market reach. Two painted shutters on it throw
+  // shadows north and south, so for a moment each pass there is a moving shadow bridge across the canal.
+  { const g = new THREE.Group(), pl = plankM(), hull = mesh(new THREE.BoxGeometry(2.3, .5, 1.1).translate(0, 0, 0), pl); g.add(hull);
+    for (const k of [-1, 1]) { const rail = mesh(new THREE.BoxGeometry(2.4, .08, .08).translate(0, .28, k * .55), kerb); g.add(rail); }
+    const shutterT = (() => { const P = new PX(24, 20); P.fill((x, y) => (x === 0 || y === 0 || x === 23 || y === 19) ? hex('#2a1610') : ramp(['#3a2a4a', '#5a3a6a', '#7a5a8a'])(.5 + (h2(x >> 1, y, 7) - .5) * .3 + (y > 9 ? .15 : 0), x, y));
+      for (let i = 0; i < 24; i++) { const y = 9 + Math.round(Math.sin(i / 3.8) * 2); P.set(i, y, '#e8c070'); } for (let y = 4; y < 8; y++) P.set(12, y, '#ffd890'); return mat(P.done(), { rough: .8 }); })();
+    const shutters = [-1, 1].map(k => { const m = mesh(new THREE.BoxGeometry(1.4, 1.05, .06).translate(0, .78, k * .45), shutterT); g.add(m); return m; });
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, 1.0, 6).translate(0, .75, 0), blackIron); mast.castShadow = true; g.add(mast);
+    g.position.set(17.5, WATER_Y + .3, 0); scene.add(g);
+    makeLamp('BG', { kind: 'portable', base: new THREE.Vector3(17.5, WATER_Y + .3, 0), R: 3.0, LR: 6, I: 16 });
+    const L = W.lamps.BG; L.lan.position.y = 1.0; L.lan.scale.setScalar(.8); L.group.children.forEach(c => { if (c !== L.lan) c.visible = false; }); L.barge = true;
+    const boxes = [occ([0, 0, 0, 0, 0, 0], { walk: true, only: L.gl }), occ([0, 0, 0, 0, 0, 0], { walk: true, only: L.gl }), occ([0, 0, 0, 0, 0, 0], { walk: true, only: L.gl })];
+    W.barge = { g, L, x: 17.5, gridT: 0, set(x, t) { this.x = x; const y0 = WATER_Y + .3;
+        g.position.set(x, y0 + Math.sin(t * 1.7) * .03, 0); g.rotation.z = Math.sin(t * 1.3) * .025; L.group.position.set(x, y0, 0);
+        const B = (e, a) => { for (let i = 0; i < 6; i++) e.b[i] = a[i]; };
+        B(boxes[0], [x - 1.15, WATER_Y - .1, -.55, x + 1.15, y0 + .25, .55]);
+        B(boxes[1], [x - .7, y0, -.48, x + .7, y0 + 1.3, -.42]); B(boxes[2], [x - .7, y0, .42, x + .7, y0 + 1.3, .48]); } };
+    W.barge.set(17.5, 0); L.on = true; L.sync(); }
+  // Ostrel's garden on the far bank, walled off from the Old Bridge: a lamp, a hedge nook, a bench, a note
+  { const hedge = (() => { const P = new PX(24, 24); P.fill((x, y) => { const v = fbm(x * .3, y * .3, 5); return h2(x, y, 3) > .93 ? hex(['#e05a7a', '#f2e8c8'][(x + y) % 2]) : ramp(['#0c1a10', '#183020', '#24442a', '#3a6036', '#56804a'])(v, x, y); }); return mat(P.done(), { rough: .95 }); })();
+    const hb = (x0, z0, x1, z1, h = 1.0) => { add(mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0).translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2), hedge)); occ([x0, 0, z0, x1, h, z1]); };
+    hb(22.2, 2.0, 22.6, 9.6, 1.4);                              // the garden's far edge
+    hb(18.8, 5.6, 20.4, 5.9); hb(18.8, 6.9, 20.4, 7.2); hb(18.8, 5.9, 19.1, 6.9); hb(20.1, 5.9, 20.4, 6.9);   // a closed nook
+    hb(14.8, 7.6, 16.4, 7.9, .8); hb(20.9, 3.4, 21.2, 4.8, .8);
+    const b = new THREE.Group(); b.add(mesh(new THREE.BoxGeometry(1.4, .08, .42).translate(0, .45, 0), plankM())); for (const k of [-.6, .6]) b.add(mesh(new THREE.BoxGeometry(.08, .45, .38).translate(k, .22, 0), plankM()));
+    b.position.set(16.4, 0, 6.2); b.rotation.y = .3; add(b); occ([15.7, 0, 5.95, 17.1, .5, 6.45]);
+    makeLamp('GL', { kind: 'post', base: new THREE.Vector3(17.2, 0, 5.2), h: 1.7, arm: .32, R: 3.6, LR: 6, I: 18 });
+    note('barge', 15.3, 2.9, .95); note('garden', 18.2, 8.6, .95);
+    // flower beds and fireflies: soft colour on the garden floor
+    const fl = new PX(32, 12); fl.fill((x, y) => { const v = fbm(x * .35, y * .5, 13); if (y < 4 && v < .55) return null; return h2(x, y, 9) > .8 ? hex(['#e05a7a', '#f2c45a', '#c86ad8', '#f2e8c8'][(x * 5 + y) % 4]) : ramp(['#0c1a10', '#1c3420', '#2e4e2c', '#4a6e3c'])(v, x, y); });
+    const flt = texOf(fl.done());
+    for (const [x, z, r] of [[15.6, 4.6, .2], [21.0, 8.4, -.3], [18.4, 3.4, 0], [15.4, 8.9, .1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .55).translate(0, .26, 0), new THREE.MeshLambertMaterial({ map: flt, alphaTest: .5, side: THREE.DoubleSide })); m.position.set(x, 0, z); m.rotation.y = r; m.castShadow = true; scene.add(m); }
+    const ff = particles(Q.mobile ? 14 : 28, (i, t, o) => { const r = mulberry(i * 31 + 7); o.x = 15 + r() * 7 + Math.sin(t * (.3 + r() * .3) + i) * .6; o.z = 3 + r() * 6 + Math.cos(t * (.25 + r() * .3) + i * 2) * .6; o.y = .4 + r() * 1.2 + Math.sin(t * 1.1 + i) * .2;
+      o.a = Math.max(0, Math.sin(t * (1.2 + r()) + i * 3)) ** 3; o.s = .05; o.r = .8; o.g = 1; o.b = .45; }, { scale: 1 });
+    scene.add(ff); W.anim.push(t => ff.userData.update(t)); W.under.hide.push(ff);
+    W.gardenAt = new THREE.Vector3(17, 0, 3); }
 
   // —— Houses on the north bank (windows face the canal) ——
   const H1 = [

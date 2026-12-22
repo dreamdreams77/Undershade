@@ -41,8 +41,8 @@ const FOLK = ['hobb', 'mags'].map((who, row) => { const t = ftex.clone(); t.magF
   return { who, m, t, pos: who === 'hobb' ? at : W.magsAt, blink: 2 + row * 1.3 }; });
 const F = makeFeel(W, CFG); F.blob(wick.root, .42); NS.forEach(n => F.blob(n.root, .45));
 // pickups: shade-glass exists only in the underside; oil flasks refill the lantern
-const GLASS = [[.6, 3.3], [-13.1, 9.15], [3.2, .2], [4.3, -4.0], [9.7, -5.0], [12.9, -5.6], [22.3, -5.2], [24.5, -4.75]].map(([x, z], i) => { const s = glassSprite(); s.position.set(x, .45, z); W.scene.add(s); return { s, x, z, i, got: false }; });
-const OIL = [[-12.7, 4.6], [10.9, 6.3], [-4.4, -6.5]].map(([x, z]) => { const s = oilSprite(); s.position.set(x, .3, z); W.scene.add(s); return { s, x, z, got: false }; });
+const GLASS = [[.6, 3.3], [-13.1, 9.15], [3.2, .2], [4.3, -4.0], [9.7, -5.0], [12.9, -5.6], [22.3, -5.2], [24.5, -4.75], [18.2, 1.25], [19.6, 6.4]].map(([x, z], i) => { const s = glassSprite(); s.position.set(x, .45, z); W.scene.add(s); return { s, x, z, i, got: false }; });
+const OIL = [[-12.7, 4.6], [10.9, 6.3], [-4.4, -6.5], [16.0, 8.6]].map(([x, z]) => { const s = oilSprite(); s.position.set(x, .3, z); W.scene.add(s); return { s, x, z, got: false }; });
 if (QS.has("dbg")) window.__dbg = 1;
 // a ring of paper light at Wick's feet when the shadow under them will hold
 const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .44, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#efcf96', transparent: true, opacity: 0, depthWrite: false, fog: false }));
@@ -137,6 +137,8 @@ const NOTE = {
   decree: ['A notice nailed to the lamp post', '<p class="note">By order of the Wardens: every lamp in the town stays dark until the Bell speaks again. Any light found burning will be put out.</p><p>Someone has scratched underneath: <i>and who is going to tell the Bell?</i></p>'],
   child: ['A note tucked into a crate', '<p class="note">Gran says the Snuffers used to be lamplighters. She says they still walk their old rounds, putting out the lamps they used to keep lit, because the Wardens told them to. I left my candle in the window anyway.</p><p>Pip</p>'],
   log: ['A torn page from the Wardens\' log', '<p class="note">The frost cracked the Bell and it will not ring. Ostrel the bell keeper took the last of the shade-glass up the tower to mend it. He has not come down. Lamps out by order until he does.</p>'],
+  barge: ['A painted board by the water', '<p class="note">Barge rules. The lamp barge works the market reach all night. By order of the bell keeper, its lamp is never to be put out, whatever the Wardens say.</p><p>Someone has added, in chalk: <i>the shutters make a bridge, if you are small enough.</i></p>'],
+  garden: ['A note pinned to the hedge', '<p class="note">Ostrel kept this garden so the lamplighters had somewhere to sit at the end of their rounds. Nobody comes now. I still water it.</p><p>Hobb</p>'],
   ostrel: ['A letter weighted with a stone', '<p class="note">If you are reading this, you came the shadow way. The Bell is lit from below: light the lamp at its foot and its voice will come back. Tell the Wardens they can stop now.</p><p>Ostrel</p>'],
 };
 function story(who, html, note) { ui.story.querySelector('#storywho').textContent = who; $('storytxt').innerHTML = html; openCard(ui.story); $('storyok').textContent = note ? 'Put it back' : 'Go on'; }
@@ -163,7 +165,7 @@ function talk(f) {
   }
   shop();
 }
-const UPS = [['burn', 'A longer burn', 'Your lantern drains half as fast in the underside.'], ['dash', 'Shadow dash', 'In the underside, Act lunges you across a short gap, if there is shadow on the far side.'], ['hood', 'A hooded flame', 'Snuffers see less of you in the dark, and a catch costs less oil.']];
+const UPS = [['burn', 'A longer burn', 'Your lantern drains half as fast in the underside.'], ['dash', 'Shadow dash', 'In the underside, Act lunges you across a short gap, if there is shadow on the far side.'], ['hood', 'A hooded flame', 'Snuffers see less of you in the dark, and a catch costs less oil.'], ['keen', 'Keen eye', 'Shade-glass glints faintly in the town too, and your map shows where it hides.']];
 function shop() {
   const have = S.glass - S.spent, box = $('ups'); box.innerHTML = '';
   $('shoptxt').textContent = have >= 2 ? `You have ${have} pieces of shade-glass. Two pieces for each, and I'll grind it into your lantern.` : have ? 'One piece of shade-glass. Find me one more and I can make you something.' : 'Shade-glass only shows itself down in the shadows. Bring me two pieces and I\'ll grind them into your lantern.';
@@ -232,7 +234,7 @@ function win() {
 }
 
 function reset() {
-  for (const L of LAMPS) { L.on = L === M1; L.carried = false; L.boost = 1; }
+  for (const L of LAMPS) { L.on = L === M1 || !!L.barge; L.carried = false; L.boost = 1; }
   S.rose = false; S.ups = {}; S.spent = 0; S.notes = {}; S.talked = {}; S.gate = 0; S.gateT = 0; BOUNDS.x1 = 13.6; W.openGate(0); setGlass('amber', true); document.body.classList.remove('hasrose'); $('gkey').hidden = true;
   W.bell.piv.rotation.z = 0; W.bell.mat.emissiveIntensity = 0; S.metRose = S.metPlaza = false;
   W.hooks.forEach(h => h.lamp = null); W.hooks[0].lamp = LB; LB.hook = W.hooks[0]; LB.group.position.copy(W.hooks[0].pos);
@@ -264,6 +266,10 @@ function hint() {
   if (a && a.kind === 'light' && a.L === BL) return `Press ${K.act} to light the Bell Lamp.`;
   if (a && a.kind === 'talk') return `Press ${K.act} to talk.`;
   if (a && a.kind === 'read') return `Press ${K.act} to read.`;
+  if (p.x > 14.3 && p.z > 2) { const GL = W.lamps.GL; if (!GL.on) return a && a.kind === 'light' ? `Press ${K.act} to light the garden lamp.` : 'A garden lamp, cold. Light it.';
+    if (canSink()) return `You're standing in lamplight shadow. Press ${K.sink} to sink into it.`;
+    return !GLASS[9].got ? 'The hedge nook is closed on every side, but not underneath.' : 'The barge comes back along the canal. Its shadow will carry you home.'; }
+  if (p.x > 13.8 && p.z > -3.2 && S.rose && !S.zones["Ostrel's Garden"] && p.x < 21) return "The barge's shutters throw a shadow across the canal as it passes. Wait for it on the quay.";
   if (p.x > 13.8) {
     if (!S.rose) return 'Someone is still awake at the glass stall.';
     if (p.x < 21.4) {
@@ -329,7 +335,7 @@ function nudgeTarget() {
   return BL.light.position;
 }
 const v3b = new THREE.Vector3();
-const ZONES = [['Lampwick Quay', p => p.z > 2 && p.x < -1.3], ['The Old Bridge', p => p.z > 2], ['North Quay', p => p.z < -2 && p.x < CUT[0]], ['Bellmarket', p => p.x > 14.3 && p.x < 21.4], ['Bell Plaza', p => p.x >= 21.4 && p.x < 25.6], ['The Bell Court', p => p.x >= 25.6], ['The Lamp Square', p => p.x > CUT[1]]];
+const ZONES = [["Ostrel's Garden", p => p.z > 2 && p.x > 14.3], ['Lampwick Quay', p => p.z > 2 && p.x < -1.3], ['The Old Bridge', p => p.z > 2], ['North Quay', p => p.z < -2 && p.x < CUT[0]], ['Bellmarket', p => p.x > 14.3 && p.x < 21.4], ['Bell Plaza', p => p.x >= 21.4 && p.x < 25.6], ['The Bell Court', p => p.x >= 25.6], ['The Lamp Square', p => p.x > CUT[1]]];
 function banner(name) { ui.banner.textContent = name; ui.banner.classList.remove('on'); void ui.banner.offsetWidth; ui.banner.classList.add('on'); }
 const CAPS = [[.3, 'Every night the Snuffers walk the canal and put its lamps out.'], [3.4, 'Wick carries the last lit lantern.'], [6.2, 'Carry it to the bell tower, and the town will wake.']];
 
@@ -389,7 +395,7 @@ function loop() {
   wick.lamp.intensity = 2.2 * (.3 + .7 * S.oil) * (1 + .08 * Math.sin(t * 17) + .05 * Math.sin(t * 29)); wick.lamp.distance = 2 + 2 * S.oil;
   wick.sprite.material.emissiveIntensity = .8 + 1.8 * S.oil;
   if (!S.metS && S.mode === 'play' && p.z > 2 && p.x > -1) { S.metS = true; toast('Another Snuffer walks this bank. He puts out any lamp he passes, so hang yours while his back is turned.', 6); }
-  if (!S.metN3 && S.mode === 'play' && p.x > 14.6 && p.x < 21.2) { S.metN3 = true; toast('A Snuffer walks the market too, and he puts out the rose lamp. Light it while his back is turned.', 6); }
+  if (!S.metN3 && S.mode === 'play' && p.x > 14.6 && p.x < 21.2 && p.z < -2) { S.metN3 = true; toast('A Snuffer walks the market too, and he puts out the rose lamp. Light it while his back is turned.', 6); }
   if (!S.metN && S.mode === 'play' && p.z < -2.2 && p.x < CUT[0]) { S.metN = true; toast('Your lantern is your life and your light, and it gives you away. In shadow the Snuffer only sees as far as it glows.', 6); }
 
   // carried lamp follows Wick; its shadows update on the grid a few times a second
@@ -410,7 +416,7 @@ function loop() {
   G.update();
   // pickups
   GLASS.forEach(g => { if (g.got) { g.s.visible = false; return; }
-    g.s.visible = U.on || Math.sin(t * 1.3 + g.i * 2.1) > .992; g.s.position.y = .45 + .08 * Math.sin(t * 2 + g.i); g.s.material.rotation = Math.sin(t * 1.5 + g.i) * .15;
+    g.s.visible = U.on || Math.sin(t * 1.3 + g.i * 2.1) > (S.ups.keen ? .2 : .992); g.s.material.opacity = U.on ? 1 : S.ups.keen ? .45 : 1; g.s.position.y = .45 + .08 * Math.sin(t * 2 + g.i); g.s.material.rotation = Math.sin(t * 1.5 + g.i) * .15;
     if (S.mode === 'under' && Math.hypot(p.x - g.x, p.z - g.z) < .6) { g.got = true; S.glass++; sfx.play('glass'); buzz([8, 40, 8]); if (S.free) { const left = GLASS.filter(q => !q.got).length; ui.goal.textContent = left ? `The town is lit. ${left} shade-glass still hidden.` : 'Every piece of shade-glass found.'; } toast(`Shade-glass ${S.glass} of ${GLASS.length}. It only exists down here.`, 2.5); save(); } });
   OIL.forEach(o => { if (o.got) { o.s.visible = false; return; } o.s.visible = !U.on; o.s.position.y = .3 + .05 * Math.sin(t * 2.4 + o.x);
     if (S.mode === 'play' && Math.hypot(p.x - o.x, p.z - o.z) < .6) { o.got = true; S.oil = Math.min(1, S.oil + .45); sfx.play('oil'); F.twinkle(o.s.position); toast('Lamp oil. Your lantern burns brighter.', 2.5); save(); } });
@@ -438,7 +444,11 @@ function loop() {
     W.winLights.forEach(l => l.intensity = 2.2 + Math.min(1, S.wt / 3) * 3);
     if (S.wt > 8 && !ui.end.classList.contains('on')) { ui.end.classList.add('on'); document.body.classList.add('end-on');
       const m = Math.floor(S.time / 60), sec = String(Math.floor(S.time % 60)).padStart(2, '0');
-      ui.stats.innerHTML = `<span><b>${m}:${sec}</b> on the canal</span><span><b>${S.glass} of ${GLASS.length}</b> shade-glass</span><span><b>${S.seen}</b> ${S.seen === 1 ? 'time' : 'times'} seen</span><span><b>${Object.keys(S.notes).length} of 4</b> notes</span>`;
+      ui.stats.innerHTML = `<span><b>${m}:${sec}</b> on the canal</span><span><b>${S.glass} of ${GLASS.length}</b> shade-glass</span><span><b>${S.seen}</b> ${S.seen === 1 ? 'time' : 'times'} seen</span><span><b>${Object.keys(S.notes).length} of ${W.notes.length}</b> notes</span>`;
+      const M = [['Glass hunter', 'every piece of shade-glass', S.glass === GLASS.length], ['Unseen', 'never spotted', S.seen === 0], ['Reader', 'every note read', Object.keys(S.notes).length === W.notes.length], ['Quick wick', 'under 15 minutes', S.time < 900]];
+      $('medals').innerHTML = M.map(([n, d, ok]) => `<span class="medal${ok ? ' got' : ''}"><b>${ok ? '★' : '☆'} ${n}</b>${d}</span>`).join('');
+      try { const best = JSON.parse(localStorage.getItem('undershade.best') || '{}'); const got = M.filter(m => m[2]).length;
+        localStorage.setItem('undershade.best', JSON.stringify({ time: Math.min(best.time ?? 1e9, Math.round(S.time)), medals: Math.max(best.medals ?? 0, got) })); } catch (e) { }
       store.set(null); }
   }
 
@@ -476,6 +486,8 @@ function loop() {
   // lamp shadow maps are redrawn only when something near the lamp can move (Wick, the Snuffer, a carried or moving lamp);
   // phones alternate lamps between frames
   W.focus = p; W.movers = MOVERS; W.frame = frame;
+  { const B = W.barge, bx = B.hold ?? 17.25 + 1.75 * Math.sin(t * Math.PI * 2 / 26); B.set(bx, t); B.L.group.updateMatrixWorld(true); B.L.light.position.copy(B.L.flamePos());
+    B.gridT -= dt; if (B.gridT <= 0) { B.gridT = MOBILE ? .25 : .18; G.setLamp(B.L.gl, B.L.on, B.L.flamePos()); } }
   if (S.gate && S.gateT < 9) { S.gateT += dt; W.openGate(THREE.MathUtils.smootherstep(S.gateT, 0, 2.2)); }
   FOLK.forEach(f => { f.blink -= dt; const b = f.blink < .13; if (f.blink < 0) f.blink = 2.4 + Math.random() * 3; const o = b ? .5 : 0; if (f.t.offset.x !== o) f.t.offset.x = o; });
 
@@ -518,6 +530,7 @@ addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (S.mode ===
 $('begin').addEventListener('click', e => { e.currentTarget.blur(); begin(false); });
 ui.cont.addEventListener('click', e => { e.currentTarget.blur(); begin(true); });
 { const sv = store.get(); if (sv && sv.stage > 0) { ui.cont.hidden = false; $('begin').textContent = 'New game'; } }
+try { const b = JSON.parse(localStorage.getItem('undershade.best') || 'null'); if (b) $('best').textContent = `Best: ${Math.floor(b.time / 60)}:${String(b.time % 60).padStart(2, '0')} to the bell · ${b.medals} of 4 medals`; } catch (e) { }
 $('c').addEventListener('pointerdown', () => { if (S.mode === 'intro') S.skip = true; });
 function setPause(on) { S.paused = on; S.pausedDrawn = false; ui.pause.classList.toggle('on', on); document.body.classList.toggle('paused', on); if (on) $('resume').focus(); clock.getDelta(); }
 $('pausebtn').addEventListener('click', e => { e.currentTarget.blur(); if (!['title', 'won'].includes(S.mode)) setPause(true); });
@@ -544,15 +557,16 @@ function drawMap() {
   for (const L of LAMPS) { const [x, y] = P(L.group.position.x, L.group.position.z); if (!S.gate && x > (13.9 - X0) * PPM) continue; const c = L.col === 'rose' ? '#ff6aa8' : '#ffb060';
     if (L.on) { const gr = g.createRadialGradient(x, y, 0, x, y, 34); gr.addColorStop(0, c + 'aa'); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); }
     g.fillStyle = L.on ? c : '#2b1622'; g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); }
+  if (S.ups.keen) GLASS.forEach(gl => { if (gl.got || (!S.gate && gl.x > 13.9)) return; const [x, y] = P(gl.x, gl.z); g.fillStyle = '#bfe8ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y + 8); g.lineTo(x - 6, y); g.closePath(); g.fill(); });
   for (const n of W.notes) if (S.notes[n.id]) { const [x, y] = P(n.pos.x, n.pos.z); g.fillStyle = '#efcf96'; g.fillRect(x - 5, y - 6, 10, 12); }
   const [wx, wy] = P(wick.root.position.x, wick.root.position.z); g.fillStyle = '#d8345f'; g.strokeStyle = '#fff2d8'; g.lineWidth = 3; g.beginPath(); g.moveTo(wx, wy - 12); g.lineTo(wx + 9, wy + 8); g.lineTo(wx - 9, wy + 8); g.closePath(); g.fill(); g.stroke();
   g.font = '600 22px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.fillStyle = '#f3dfb4'; g.shadowColor = '#000'; g.shadowBlur = 6;
-  for (const [t, x, z] of [['Lampwick Quay', -7.5, 8.6], ['The Old Bridge', 5, 8.6], ['North Quay', -4, -6.4], ['Lamp Square', 11.5, -6.6], ['Bellmarket', 17.6, -6.4], ['Plaza', 22.9, -6.4], ['Court', 27.6, -2.6]]) {
+  for (const [t, x, z] of [['Lampwick Quay', -7.5, 8.6], ['The Old Bridge', 5, 8.6], ['North Quay', -4, -6.4], ['Lamp Square', 11.5, -6.6], ['Bellmarket', 17.6, -6.4], ['Plaza', 22.9, -6.4], ['Court', 27.6, -2.6], ['Garden', 18.2, 8.9]]) {
     if (!S.gate && x > 13.9) continue; const [px, py] = P(x, z); g.fillText(t, px, py); }
   g.shadowBlur = 0;
-  const area = gl => gl.x < -1.3 && gl.z > 2 ? 0 : gl.x < 13.9 ? 1 : 2, names = ['Lampwick Quay', 'the canal and Lamp Square', 'Bellmarket'], cnt = [0, 0, 0], got = [0, 0, 0];
+  const area = gl => gl.x < -1.3 && gl.z > 2 ? 0 : gl.x < 13.9 ? 1 : gl.z > 0 ? 3 : 2, names = ['Lampwick Quay', 'the canal and Lamp Square', 'Bellmarket', "Ostrel's Garden"], cnt = [0, 0, 0, 0], got = [0, 0, 0, 0];
   GLASS.forEach(gl => { const a = area(gl); cnt[a]++; if (gl.got) got[a]++; });
-  $('mapinfo').innerHTML = names.map((n, i) => i === 2 && !S.gate ? '' : `<span><b>${got[i]} of ${cnt[i]}</b> shade-glass in ${n}</span>`).join('') + `<span><b>${Object.keys(S.notes).length} of ${W.notes.length}</b> notes read</span>`;
+  $('mapinfo').innerHTML = names.map((n, i) => i >= 2 && !S.gate ? '' : `<span><b>${got[i]} of ${cnt[i]}</b> shade-glass in ${n}</span>`).join('') + `<span><b>${Object.keys(S.notes).length} of ${W.notes.length}</b> notes read</span>`;
 }
 $('sound').addEventListener('click', e => { const m = sfx.toggle(); e.currentTarget.textContent = 'Sound: ' + (m ? 'off' : 'on'); $('mute').classList.toggle('off', m); });
 // after the ending: the town stays lit, the Snuffers are lamplighters again, and Wick can walk anywhere to find what was missed

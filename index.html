@@ -103,6 +103,7 @@ body.under.rose{--paper:#f6b4ca}
 .up:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
 #mapcard{background:#07050ce6}.mapwrap{width:min(920px,96vw);text-align:center}#map{position:static;inset:auto;width:100%;height:auto;margin:0 auto 4px;aspect-ratio:860/336;display:block;image-rendering:pixelated;border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14;background:#140e18}
 #mapinfo{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:12px 0 0;color:#d8c49a;font-size:14px}#mapinfo b{color:var(--paper)}
+#medals{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 0}.medal{font-size:12px;color:#9a8a76;padding:5px 9px;border:2px solid #3a2a30;border-radius:4px;background:#140a10aa}.medal b{display:block;font-size:14px;color:#bba88a}.medal.got{border-color:#d9a441;color:#e8d4ae}.medal.got b{color:#ffd86a}
 @media (max-height:560px){.menu{grid-template-columns:1fr 1fr;width:min(620px,92vw)}.menu .btn{min-width:0;width:100%;min-height:44px;padding:8px 14px;font-size:16px}.card h2{margin-bottom:8px}}
 .card{overflow:auto}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
@@ -127,7 +128,7 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="title"><div>
   <h1>Under<span>shade</span></h1>
   <p>Wick carries the last lit lantern through a foggy canal town. Every lamp you light throws real shadows, and in the underside those shadows are solid ground.</p>
-  <div class="row"><button class="btn" id="continue" hidden>Continue</button><button class="btn" id="begin">Begin</button></div>
+  <small id="best"></small><div class="row"><button class="btn" id="continue" hidden>Continue</button><button class="btn" id="begin">Begin</button></div>
   <small class="kb"><span class="k1">Keyboard: WASD or arrows to move, E to act, Q to sink and rise.</span><span class="k2">Drag on the left side to walk. Use the buttons on the right to act and to sink.</span></small>
 </div></div>
 <div class="card" id="pausecard"><div>
@@ -143,7 +144,7 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="end"><div>
   <h1>The Bell<br><span>speaks</span></h1>
   <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
-  <div id="stats"></div>
+  <div id="stats"></div><div id="medals"></div>
   <div class="row"><button class="btn" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>

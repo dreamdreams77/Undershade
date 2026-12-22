@@ -23,7 +23,7 @@ export class ShadeGrid {
       this.surf[k] = this.surfaceAt(x, z); this.water[k] = this.waterAt(x, z) ? 1 : 0;
     }
   }
-  addBox(b, o = {}) { const e = { b, walk: !!o.walk, cast: o.cast !== false }; this.occ.push(e);
+  addBox(b, o = {}) { const e = { b, walk: !!o.walk, cast: o.cast !== false, only: o.only || null }; this.occ.push(e);
     if (!o.walk) {   // footprint blocks walking
       const i0 = Math.max(0, Math.floor((b[0] - this.x0) * this.ppm)), i1 = Math.min(this.W - 1, Math.ceil((b[3] - this.x0) * this.ppm) - 1);
       const j0 = Math.max(0, Math.floor((b[2] - this.z0) * this.ppm)), j1 = Math.min(this.H - 1, Math.ceil((b[5] - this.z0) * this.ppm) - 1);
@@ -41,7 +41,7 @@ export class ShadeGrid {
     const N = this.W * this.H; L.vis = L.vis || new Float32Array(N); L.blk = L.blk || new Uint8Array(N); L.vis.fill(0); L.blk.fill(0);
     const { x: lx, y: ly, z: lz } = L.p, R = L.R, R2 = R * R;
     // occluders that can matter for this lamp
-    const os = this.occ.filter(o => o.cast && o.b[3] > lx - R && o.b[0] < lx + R && o.b[5] > lz - R && o.b[2] < lz + R).map(o => o.b);
+    const os = this.occ.filter(o => o.cast && (!o.only || o.only === L) && o.b[3] > lx - R && o.b[0] < lx + R && o.b[5] > lz - R && o.b[2] < lz + R).map(o => o.b);
     const n = os.length, B = new Float32Array(n * 6); os.forEach((b, i) => B.set(b, i * 6));
     const i0 = Math.max(0, Math.floor((lx - R - this.x0) * this.ppm)), i1 = Math.min(this.W - 1, Math.ceil((lx + R - this.x0) * this.ppm));
     const j0 = Math.max(0, Math.floor((lz - R - this.z0) * this.ppm)), j1 = Math.min(this.H - 1, Math.ceil((lz + R - this.z0) * this.ppm));
