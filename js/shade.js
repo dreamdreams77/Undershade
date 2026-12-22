@@ -32,6 +32,14 @@ export class ShadeGrid {
     return e; }
   addLamp(p, R, col = 'amber') { const L = { p: p.clone(), R, col, on: false, vis: null, blk: null, dirty: true }; this.lamps.push(L); return L; }
   idx(x, z) { const i = Math.floor((x - this.x0) * this.ppm), j = Math.floor((z - this.z0) * this.ppm); if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1; return j * this.W + i; }
+  surfAt(x, z) { const k = this.idx(x, z); return k >= 0 ? this.surf[k] : 0; }
+  // the ground moved (water rose or fell): recompute heights and water in a box, and every lamp that reaches it
+  resurf(x0, z0, x1, z1) {
+    const i0 = Math.max(0, Math.floor((x0 - this.x0) * this.ppm)), i1 = Math.min(this.W - 1, Math.ceil((x1 - this.x0) * this.ppm));
+    const j0 = Math.max(0, Math.floor((z0 - this.z0) * this.ppm)), j1 = Math.min(this.H - 1, Math.ceil((z1 - this.z0) * this.ppm));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = this.x0 + (i + .5) / this.ppm, z = this.z0 + (j + .5) / this.ppm, k = j * this.W + i; this.surf[k] = this.surfaceAt(x, z); this.water[k] = this.waterAt(x, z) ? 1 : 0; }
+    for (const L of this.lamps) if (L.p.x + L.R > x0 && L.p.x - L.R < x1 && L.p.z + L.R > z0 && L.p.z - L.R < z1) L.dirty = true;
+    this._extra = [i0, i1, j0, j1]; this._force = true; }
   isOther(x, z) { const k = this.idx(x, z); return k >= 0 && this.other[k] === 1; }
   isShadow(x, z) { const k = this.idx(x, z); return k >= 0 && this.shadow[k] === 1; }
   isLand(x, z) { const k = this.idx(x, z); return k >= 0 && !this.water[k] && !this.solid[k]; }
@@ -68,7 +76,7 @@ export class ShadeGrid {
   }
   update() {
     // only the cells a changed lamp covers (before and after the change) are recombined: cheap enough for phones
-    let any = false, r = this._full ? [0, this.W - 1, 0, this.H - 1] : null;
+    let any = false, r = this._full ? [0, this.W - 1, 0, this.H - 1] : this._extra ? this._extra.slice() : null; this._extra = null;
     const grow = q => { if (!q) return; if (!r) r = q.slice(); else { r[0] = Math.min(r[0], q[0]); r[1] = Math.max(r[1], q[1]); r[2] = Math.min(r[2], q[2]); r[3] = Math.max(r[3], q[3]); } };
     for (const L of this.lamps) if (L.dirty || L._was !== L.on) { grow(L.rect); if (L.on) this._lamp(L); else L.dirty = false; grow(L.rect); L._was = L.on; any = true; }
     if (!any && !this._force) return false;
@@ -80,7 +88,7 @@ export class ShadeGrid {
       let v = 0, vm = 0, vo = 0, b = 0, bo = 0; for (const L of mine) { const q = L.vis[k]; if (q > vm) vm = q; b |= L.blk[k]; } for (const L of other) { const q = L.vis[k]; if (q > vo) vo = q; bo |= L.blk[k]; }
       v = vm > vo ? vm : vo;
       const sh = b && vm === 0 ? 1 : 0, so = bo && vo === 0 ? 1 : 0; this.shadow[k] = sh; this.other[k] = so; this.lit[k] = v;
-      const o = k * 4; D[o] = sh ? 255 : so ? 70 : 0; D[o + 1] = Math.min(255, v * 255) | 0; D[o + 2] = this.water[k] * 255; D[o + 3] = this.solid[k] * 255;
+      const o = k * 4; D[o] = sh ? 255 : so ? 70 : 0; D[o + 1] = Math.min(255, v * 255) | 0; D[o + 2] = this.water[k] * 255; D[o + 3] = Math.max(0, Math.min(255, (this.surf[k] + 2) / 8 * 255 + .5)) | 0;   // A = ground height, -2..6 m
     }
     this.tex.needsUpdate = true; return true;
   }

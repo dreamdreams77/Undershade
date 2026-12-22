@@ -47,7 +47,7 @@ export function makeWick(tex, em) {
   };
   W.setUnder = on => { sprite.material = on ? under : m; lamp.visible = !on; ghost.visible = !on; };
   // sink amount 0..1: the sprite slides down through the ground plane (clipped at the surface)
-  W.setSink = (k, surf = 0) => { W.sink = k; sprite.position.y = -k * 2.1; clip.constant = -surf; };
+  W.setSink = (k, surf = root.position.y) => { W.sink = k; sprite.position.y = -k * 2.1; clip.constant = -surf; };
   W.setFrame(0, 0, false);
   return W;
 }

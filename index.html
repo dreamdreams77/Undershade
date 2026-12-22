@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Undershade</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d18"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:search" content="Undershade is a small playable game prototype: a lamplighter called Wick walks a foggy miniature canal town at night, lights lamps, sneaks past lamp-snuffing night wardens and sinks into the shadows lamps cast, which become walkable ground in a two-colour underside. A third district, Bellmarket, adds rose-glass lamps whose shadows only hold you through rose glass, lantern upgrades bought with shade-glass, notes and townsfolk that tell why the lamps went out, and a bell tower finale. It is a 3D tilt-shift diorama with pixel-art sprites and generated sound, playable with keyboard or touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -101,7 +103,7 @@ body.under.rose{--paper:#f6b4ca}
 .up span{white-space:nowrap;font-weight:700;color:#7a2a40}
 .up[disabled]{opacity:.55;cursor:default}.up.own{background:#d9f0c8}
 .up:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
-#mapcard{background:#07050ce6}.mapwrap{width:min(920px,96vw);text-align:center}#map{position:static;inset:auto;width:100%;height:auto;margin:0 auto 4px;aspect-ratio:860/336;display:block;image-rendering:pixelated;border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14;background:#140e18}
+#mapcard{background:#07050ce6}.mapwrap{width:min(920px,96vw);text-align:center}#map{position:static;inset:auto;width:100%;height:auto;margin:0 auto 4px;aspect-ratio:1104/336;display:block;image-rendering:pixelated;border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14;background:#140e18}
 #mapinfo{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:12px 0 0;color:#d8c49a;font-size:14px}#mapinfo b{color:var(--paper)}
 #medals{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 0}.medal{font-size:12px;color:#9a8a76;padding:5px 9px;border:2px solid #3a2a30;border-radius:4px;background:#140a10aa}.medal b{display:block;font-size:14px;color:#bba88a}.medal.got{border-color:#d9a441;color:#e8d4ae}.medal.got b{color:#ffd86a}
 @media (max-height:560px){.menu{grid-template-columns:1fr 1fr;width:min(620px,92vw)}.menu .btn{min-width:0;width:100%;min-height:44px;padding:8px 14px;font-size:16px}.card h2{margin-bottom:8px}}
@@ -134,7 +136,7 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="pausecard"><div>
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
-  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button><button class="btn alt" id="gentle">Gentle mode: off</button></div>
+  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="install" hidden>Install on this device</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button><button class="btn alt" id="gentle">Gentle mode: off</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="story"><div class="parch"><b class="who" id="storywho"></b><div id="storytxt"></div><button class="btn" id="storyok">Go on</button></div></div>
@@ -148,6 +150,11 @@ body.under.rose{--paper:#f6b4ca}
   <div class="row"><button class="btn" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script>
+// installable app: register the offline cache only when this page is the whole window on https (not inside another page)
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__install = e; const b = document.getElementById('install'); if (b) b.hidden = false; });
+</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

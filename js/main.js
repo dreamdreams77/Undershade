@@ -1,7 +1,7 @@
 // Undershade: one canal town at night, four lamps, two Snuffers and the underside.
 import * as THREE from 'three';
 import { makePost } from './post.js';
-import { buildWorld, BOUNDS, WATER_Y, CUT } from './world.js';
+import { buildWorld, BOUNDS, WATER_Y, CUT, LOW, PADS } from './world.js';
 import { makeSnuffer, inCone, SEE_LIT } from './npc.js';
 import { Underside, INK, PAPER } from './under.js';
 import { makeWick } from './wick.js';
@@ -24,7 +24,7 @@ renderer.localClippingEnabled = true;
 const camera = new THREE.PerspectiveCamera(30, 1, .5, 240);
 
 const W = buildWorld(CFG), G = W.grid, LA = W.lamps.A, LB = W.lamps.B, LC = W.lamps.C, LG = W.lamps.G, LAMPS = Object.values(W.lamps);
-const { M1, R1, M2, R2, BL } = W.lamps;
+const { M1, R1, M2, R2, BL, F1, F2, LW } = W.lamps;
 const loader = new THREE.TextureLoader();
 const [tex, em, stex, sem, ftex] = await Promise.all(['wick.png', 'wick_em.png', 'snuffer.png', 'snuffer_em.png', 'folk.png'].map(u => loader.loadAsync(u)));
 const wick = makeWick(tex, em); W.scene.add(wick.root);
@@ -32,6 +32,8 @@ const N = makeSnuffer(stex, sem, W.scene, { route: [[-4.7, -5.15], [4.05, -5.0]]
 const N2 = makeSnuffer(stex, sem, W.scene, { route: [[.2, 8.35], [11.8, 8.35]], snuffs: [W.lamps.B], waits: [2.2, 2.2], walk: (x, z) => G.isLand(x, z) && x > -.8 && z > 2.5 && z < 9.3 });
 // a third Snuffer walks Bellmarket and puts out the rose lamp, so the wall crossing has to be timed
 const N3 = makeSnuffer(stex, sem, W.scene, { route: [[15.0, -4.7], [18.3, -3.85]], snuffs: [W.lamps.R1], waits: [3.2, 1.0], walk: (x, z) => G.isLand(x, z) && x > 14.6 && x < 21.0 && z < -2.35 && z > -7.1 });
+// the Head Warden only appears for the finale, on the tower stair
+const N4 = makeSnuffer(stex, sem, W.scene, { route: [[27.9, -4.6], [27.95, -4.6]], snuffs: [], walk: () => false }); N4.root.visible = false; N4.cone.visible = false; N4.sprite.scale.multiplyScalar(1.12);
 const NS = [N, N2, N3]; const MOVERS = [wick.root.position, N.root.position, N2.root.position, N3.root.position]; NS.forEach(n => W.under.hide.push(n.cone));
 // the two townsfolk still awake: Hobb the old lamplighter in Lamp Square, Mags the glazier behind her stall
 const FOLK = ['hobb', 'mags'].map((who, row) => { const t = ftex.clone(); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(.5, .5); t.offset.set(0, row ? 0 : .5); t.needsUpdate = true;
@@ -47,7 +49,7 @@ if (QS.has("dbg")) window.__dbg = 1;
 // a ring of paper light at Wick's feet when the shadow under them will hold
 const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .44, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#efcf96', transparent: true, opacity: 0, depthWrite: false, fog: false }));
 ring.position.y = .03; ring.renderOrder = 6; wick.root.add(ring);
-const U = new Underside(W, new Set([wick.root, wick.sprite, ...wick.sprite.children, ...NS.flatMap(n => [n.root, n.sprite, n.bang]), ...GLASS.map(g => g.s), F.ring]));
+const U = new Underside(W, new Set([wick.root, wick.sprite, ...wick.sprite.children, ...[...NS, N4].flatMap(n => [n.root, n.sprite, n.bang]), ...GLASS.map(g => g.s), F.ring]));
 const input = new Input($('c'), ui), sfx = new Sfx();
 const posts = [...LAMPS.filter(L => L.kind !== 'portable').map(L => [L.group.position.x, L.group.position.z]), [-11.6, 3.4], ...W.hooks.map(h => [h.group.position.x, h.group.position.z])].map(([x, z]) => ({ x, z, r: .18 }));
 posts.push({ x: W.hobbAt.x, z: W.hobbAt.z, r: .3 }, { x: W.magsAt.x, z: W.magsAt.z, r: .3 });
@@ -81,7 +83,8 @@ const R0 = .2;
 const free = (x, z, u) => walkable(x, z, u) && walkable(x + R0, z, u) && walkable(x - R0, z, u) && walkable(x, z + R0, u) && walkable(x, z - R0, u);
 function tryMove(p, dx, dz, u) {
   const stuck = !free(p.x, p.z, u);
-  const ok = (x, z) => free(x, z, u) || (stuck && walkable(x, z, u));
+  const sy = G.surfAt(p.x, p.z), step = (x, z) => u || Math.abs(G.surfAt(x, z) - sy) <= .65 || (S.final && S.final.blocked && false);
+  const ok = (x, z) => (free(x, z, u) || (stuck && walkable(x, z, u))) && step(x, z) && stairOpen(x, z, u);
   if (ok(p.x + dx, p.z)) p.x += dx; else if (Math.abs(dx) > 1e-4) { for (const s of [1, -1]) if (ok(p.x + dx * .7, p.z + s * Math.abs(dx) * .7)) { p.x += dx * .7; p.z += s * Math.abs(dx) * .7; break; } }
   if (ok(p.x, p.z + dz)) p.z += dz; else if (Math.abs(dz) > 1e-4) { for (const s of [1, -1]) if (ok(p.x + s * Math.abs(dz) * .7, p.z + dz * .7)) { p.z += dz * .7; p.x += s * Math.abs(dz) * .7; break; } }
   if (!u) for (const c of posts) {   // posts are round: slide around them
@@ -97,7 +100,11 @@ function actTarget() {
   const p = wick.root.position; let best = null, bd = 1.45;
   const c = (d, o) => { if (d < bd) { bd = d; best = o; } };
   if (S.carry) { for (const h of W.hooks) if (!h.lamp) c(flat(p, h.pos), { kind: 'hang', h }); return best; }
+  if (!S.clapper && flat(p, W.clapper.at) < 1.0 && p.y > -.35) c(flat(p, W.clapper.at) - .4, { kind: 'clap' });
+  c(flat(p, W.sluice.at) - .3, { kind: 'sluice' });
+  if (p.y > 2.2 && flat(p, W.rope.at) < 1.3) c(.1, { kind: 'ring' });
   for (const L of LAMPS) {
+    if (L.barge || Math.abs(L.group.position.y - p.y) > 1.1) continue;
     const d = flat(p, L.group.position) - .15;
     if (!L.on) c(d, { kind: 'light', L }); else if (L === LB) c(d, { kind: 'take', L }); else if (L === LC && !S.pulley) c(d, { kind: L.lowered ? 'raise' : 'lower', L });
   }
@@ -107,7 +114,7 @@ function actTarget() {
   for (const f of FOLK) c(flat(p, f.pos) - .35, { kind: 'talk', f });
   return best;
 }
-const LABEL = { light: 'Light', take: 'Take', hang: 'Hang', gate: 'Gate', gate2: 'Gate', lower: 'Lower', raise: 'Raise', read: 'Read', talk: 'Talk' };
+const LABEL = { clap: 'Take', sluice: 'Turn', ring: 'Ring', light: 'Light', take: 'Take', hang: 'Hang', gate: 'Gate', gate2: 'Gate', lower: 'Lower', raise: 'Raise', read: 'Read', talk: 'Talk' };
 function pulley(L, low) { S.pulley = { L, from: L.h, to: low ? L.low : L.high, t: 0, low }; sfx.play('crank'); }
 
 // short vibrations on Android (no effect where the browser has none); can be turned off in the pause menu
@@ -116,9 +123,10 @@ const buzz = p => { if (buzzOn && navigator.vibrate && S.mode !== 'title') try {
 function toast(msg, dur = 3) { ui.toast.textContent = msg; ui.toast.classList.add('on'); S.toastT = dur; }
 function doAct() {
   const a = actTarget(); if (!a) { if (S.carry) toast('Hang the lamp on one of the iron hooks.'); return; }
+  if (a.kind === 'light' && (a.L === F1 || a.L === F2)) { S.kindle = { L: a.L, t: 0 }; sfx.play('crank'); return; }
   if (a.kind === 'light') {
     a.L.on = true; a.L.boost = 2.6; a.L.sync(); sfx.play('light'); F.burst(a.L.light.position); S.shake = .12; progress();
-    if (a.L === BL) win(); else if (a.L === LG) openGate(); else if (a.L === LA) toast('The lamp throws real shadows now.'); else if (a.L.col === 'rose' && !S.metRose) { S.metRose = true; toast(S.rose ? 'A rose flame. Its shadows only hold you through rose glass.' : 'A rose flame. Its shadows look different, somehow.', 4); }
+    if (a.L === BL) bellLamp(); else if (a.L === LG) openGate(); else if (a.L === LA) toast('The lamp throws real shadows now.'); else if (a.L.col === 'rose' && !S.metRose) { S.metRose = true; toast(S.rose ? 'A rose flame. Its shadows only hold you through rose glass.' : 'A rose flame. Its shadows look different, somehow.', 4); }
     else if (a.L === R2 || a.L === M2) { if (R2.on && M2.on) toast('Two lamps, two colours of shadow, crossing over the moat.', 4); } else if (a.L === LC && !S.metC) { S.metC = true; toast('A lamp on a rope. Lower it and its shadows grow long.', 4); }
   } else if (a.kind === 'lower' || a.kind === 'raise') { pulley(a.L, a.kind === 'lower'); progress();
   } else if (a.kind === 'take') {
@@ -130,6 +138,9 @@ function doAct() {
   else if (a.kind === 'gate2') { sfx.play('nope'); toast("Barred from the far side. Its shadow isn't, if the glass is right."); }
   else if (a.kind === 'read') { a.n.read = true; S.notes[a.n.id] = 1; sfx.play('page'); story(NOTE[a.n.id][0], NOTE[a.n.id][1], true); save(); }
   else if (a.kind === 'talk') talk(a.f);
+  else if (a.kind === 'sluice') { const hi = LOW.target !== LOW.hi; W.setLevel(hi); sfx.play('crank'); toast(hi ? 'You wind the sluice shut. The Low Ward begins to fill.' : 'You wind the sluice open. The water drains, and the shadows stretch as it falls.', 4); }
+  else if (a.kind === 'clap') { S.clapper = true; W.clapper.g.visible = false; sfx.play('upgrade'); buzz([20, 40, 20]); toast("Ostrel's clapper. Heavy and warm. Now the bell can speak.", 4); ui.goal.textContent = BL.on ? 'Climb the tower stair and ring the bell' : 'Light the Bell Lamp, then climb the stair'; progress(); }
+  else if (a.kind === 'ring') { if (!S.clapper) { sfx.play('nope'); toast('The bell has no clapper. It would only thud.', 3); } else win(); }
 }
 
 // —— Story: notes left around the town, and two people still awake ——
@@ -139,7 +150,9 @@ const NOTE = {
   log: ['A torn page from the Wardens\' log', '<p class="note">The frost cracked the Bell and it will not ring. Ostrel the bell keeper took the last of the shade-glass up the tower to mend it. He has not come down. Lamps out by order until he does.</p>'],
   barge: ['A painted board by the water', '<p class="note">Barge rules. The lamp barge works the market reach all night. By order of the bell keeper, its lamp is never to be put out, whatever the Wardens say.</p><p>Someone has added, in chalk: <i>the shutters make a bridge, if you are small enough.</i></p>'],
   garden: ['A note pinned to the hedge', '<p class="note">Ostrel kept this garden so the lamplighters had somewhere to sit at the end of their rounds. Nobody comes now. I still water it.</p><p>Hobb</p>'],
-  ostrel: ['A letter weighted with a stone', '<p class="note">If you are reading this, you came the shadow way. The Bell is lit from below: light the lamp at its foot and its voice will come back. Tell the Wardens they can stop now.</p><p>Ostrel</p>'],
+  ostrel: ['A letter weighted with a stone', '<p class="note">If you are reading this, you came the shadow way. The Bell is lit from below: light the lamp at its foot. Its voice is in the clapper, and I took that down to the Low Ward to mend.</p><p>Ostrel</p>'],
+  ward: ['A sign on the shelf', '<p class="note">The Low Ward. Mind the water. The sluice wheel drains the ward or lets it fill; the old channel down the middle never drains.</p>'],
+  flood: ['A note tied to the clapper', '<p class="note">I mended the clapper, and then the sluice jammed and the water came up around me. If you find this, carry it up the outside stair and ring. The Head Warden will follow you. He thinks the dark is kinder. It is not.</p><p>Ostrel</p>'],
 };
 function story(who, html, note) { ui.story.querySelector('#storywho').textContent = who; $('storytxt').innerHTML = html; openCard(ui.story); $('storyok').textContent = note ? 'Put it back' : 'Go on'; }
 let cardOpen = null, cardNext = null;
@@ -194,6 +207,33 @@ function dash() {
   sfx.play('nope');
 }
 
+// —— The finale: the tower stair. Landings past the first lamp stay dark (no footing) until its damp wick is kindled. ——
+const padAt = (x, z) => PADS.findIndex(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]);
+function stairOpen(x, z, u) { if (u) return true; const i = padAt(x, z), j = padAt(wick.root.position.x, wick.root.position.z); if (i < 0 || i === j) return true; return !((i >= 2 && !F1.on) || (i >= 4 && !F2.on)); }
+const WPATH = [[27.9, 0, -4.6], [29.5, 0, -2.25], ...PADS.map(b => [(b[0] + b[2]) / 2 - .05, b[4], (b[1] + b[3]) / 2])].map(a => new THREE.Vector3(...a));
+const WLEN = WPATH.slice(1).map((q, i) => q.distanceTo(WPATH[i]));
+function pathAt(s) { let i = 0; while (i < WLEN.length - 1 && s > WLEN[i]) { s -= WLEN[i]; i++; } const k = Math.min(1, s / WLEN[i]); return [WPATH[i].clone().lerp(WPATH[i + 1], k), WPATH[i + 1].clone().sub(WPATH[i])]; }
+function pathParam(p) { let best = 0, bd = 1e9, acc = 0; for (let i = 0; i < WLEN.length; i++) { const a = WPATH[i], b = WPATH[i + 1], ab = b.clone().sub(a), k = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1), d = a.clone().addScaledVector(ab, k).distanceTo(p); if (d < bd) { bd = d; best = acc + k * WLEN[i]; } acc += WLEN[i]; } return best; }
+function bellLamp() {
+  if (S.clapper) { ui.goal.textContent = 'Climb the tower stair and ring the bell'; toast('The Bell Lamp burns. Now the bell needs its clapper rung from the stair.', 4); }
+  else { ui.goal.textContent = "Find the bell's clapper in the Low Ward"; toast('The Bell Lamp burns, but the bell above has no clapper. Ostrel wrote of the Low Ward, down the steps to the east.', 5); }
+}
+function finaleTick(dt) {
+  const p = wick.root.position;
+  if (!S.final) { if (S.mode === 'play' && S.clapper && BL.on && padAt(p.x, p.z) === 0) { S.final = { t: 0, s: 0 }; N4.root.visible = true; N4.root.position.copy(WPATH[0]); sfx.play('spotted'); buzz([30, 30, 30]); toast('The Head Warden comes out of the tower behind you. He puts out every lamp he passes. Climb!', 4); } return; }
+  const F = S.final; F.t += dt; if (S.mode === 'won') return;
+  const target = pathParam(p), sp = (S.gentle ? .85 : 1.25) * (F.t < 1.8 ? 0 : 1), moving = !U.on && F.s < target - .05;
+  if (moving) F.s = Math.min(target, F.s + sp * dt);
+  const [q, dir] = pathAt(F.s); N4.root.position.copy(q); N4.t += dt;
+  const fx = dir.x, fz = dir.z, row = Math.abs(fx) > Math.abs(fz) * 1.1 ? 2 : fz > 0 ? 0 : 1, col = moving && sp > 0 ? 2 + (Math.floor(N4.t * 7) % 6) : 0; N4.setFrame(col, row, fx > 0);
+  N4.qm.visible = U.on; N4.bang.visible = !U.on && F.t > 1.8;
+  for (const L of [F1, F2]) if (L.on && N4.root.position.distanceTo(L.group.position) < 1.15) snuffLamp(L);
+  if (!U.on && S.inv <= 0 && N4.root.position.distanceTo(p) < .65) {
+    sfx.play('hit'); buzz([70, 40, 90]); S.caught++; S.oil = Math.max(.25, S.oil - (S.gentle ? .2 : .4)); S.final = null; N4.root.visible = false; [F1, F2].forEach(L => { L.on = false; L.sync(); });
+    p.set(30.6, 0, -2.9); S.snap = 2; S.inv = 1.5; toast('The Head Warden caught you on the stair and sent you back down. Kindle the stair lamps again and keep ahead of him.', 5);
+  }
+}
+
 function wickSeen(n) {
   if (S.free || U.on || S.mode !== 'play' || S.inv > 0) return false;
   const q = wick.root.position, range = G.litAt(q.x, q.z) > .1 || (S.carry && S.carry.on) ? SEE_LIT : darkRange();
@@ -203,7 +243,7 @@ function wickSeen(n) {
   return true;
 }
 const darkRange = () => (S.ups.hood ? .55 + 1.0 * S.oil : .8 + 1.6 * S.oil) * (S.gentle ? .8 : 1);
-function respawn(msg) { dropLamp(); wick.root.position.copy(S.check); S.oil = .6; S.inv = 2; NS.forEach(n => n.reset()); S.snap = 2; toast(msg, 4); }
+function respawn(msg) { S.final = null; S.kindle = null; N4.root.visible = false; dropLamp(); wick.root.position.copy(S.check); S.oil = .6; S.inv = 2; NS.forEach(n => n.reset()); S.snap = 2; toast(msg, 4); }
 function dropLamp() { const L = S.carry; if (!L) return; S.carry = null; L.carried = false; L.on = false; const h = W.hooks.find(h => !h.lamp); h.lamp = L; L.hook = h; L.group.position.copy(h.pos); L.sync(); }
 function catchWick(n) {
   buzz([70, 40, 90]); sfx.play('hit'); S.oil -= S.gentle ? .15 : S.ups.hood ? .28 : .4; S.inv = 1.6; S.shake = .5; S.caught++;
@@ -222,7 +262,7 @@ function startSink() { buzz(18); S.mode = 'sinking'; S.k = 0; S.sinkFrom.copy(wi
 function startRise(forced) { buzz(forced ? [40, 30, 40] : 12); S.mode = 'rising'; S.k = 0; S.forced = forced || null; sfx.play(forced ? 'gutter' : 'rise'); F.splash(wick.root.position, true); }
 function setUnder(on) {
   if (on) U.enter(); else U.exit();
-  wick.setUnder(on); NS.forEach(n => n.setUnder(on)); sfx.setUnder(on); renderer.shadowMap.autoUpdate = !on;
+  wick.setUnder(on); NS.forEach(n => n.setUnder(on)); N4.setUnder(on); N4.cone.visible = false; sfx.setUnder(on); renderer.shadowMap.autoUpdate = !on;
   renderer.toneMapping = on ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   post.bloom.enabled = !on && !S.noBloom; post.fin.uniforms.under.value = on ? 1 : 0;
   document.body.classList.toggle('under', on);
@@ -236,6 +276,7 @@ function win() {
 function reset() {
   for (const L of LAMPS) { L.on = L === M1 || !!L.barge; L.carried = false; L.boost = 1; }
   S.rose = false; S.ups = {}; S.spent = 0; S.notes = {}; S.talked = {}; S.gate = 0; S.gateT = 0; BOUNDS.x1 = 13.6; W.openGate(0); setGlass('amber', true); document.body.classList.remove('hasrose'); $('gkey').hidden = true;
+  S.clapper = false; W.clapper.g.visible = true; S.final = null; S.kindle = null; N4.root.visible = false; LOW.level = LOW.target = LOW.hi; W.levelTick(0); G.resurf(LOW.x0, LOW.z0, LOW.x1, LOW.z1); W.lowWater.position.y = LOW.level;
   W.bell.piv.rotation.z = 0; W.bell.mat.emissiveIntensity = 0; S.metRose = S.metPlaza = false;
   W.hooks.forEach(h => h.lamp = null); W.hooks[0].lamp = LB; LB.hook = W.hooks[0]; LB.group.position.copy(W.hooks[0].pos);
   for (const L of LAMPS) L.sync();
@@ -283,8 +324,24 @@ function hint() {
       if (canSink()) return `You're standing in ${S.col} shadow. Press ${K.sink} to sink into it.`;
       return S.col === 'amber' ? "The obelisk's amber shadow runs out over the moat. The mooring post throws a rose one." : "The obelisk throws an amber shadow over the moat. Try amber glass.";
     }
+    if (p.x >= 31.6) {
+      if (a && a.kind === 'sluice') return `Press ${K.act} to turn the sluice wheel.`;
+      if (a && a.kind === 'clap') return `Press ${K.act} to take the clapper.`;
+      if (S.clapper) return p.x > 36.8 && p.y > -.5 && !U.on ? `The plinth is too high to jump from. Press ${K.sink} and go back the shadow way.` : 'Carry the clapper back up to the bell court.';
+      if (LOW.level > -.8) return 'The Low Ward is flooded. The sluice wheel on the shelf drains it.';
+      if (!LW.on) return a && a.kind === 'light' ? `Press ${K.act} to light it.` : 'Light the lamp on the shelf.';
+      if (S.col === 'rose') return `The Low Ward's lamp is amber. Press ${K.glass} to wear amber glass.`;
+      if (canSink()) return `You're standing in lamplight shadow. Press ${K.sink} to sink into it.`;
+      if (p.x < 35.6) return "The broken column's shadow reaches across the old channel.";
+      return "The plinth is too high to climb, but the column's shadow reaches its top.";
+    }
+    if (S.kindle) return 'Kindling the damp wick. Hold still.';
+    if (a && a.kind === 'ring') return S.clapper && BL.on ? `Press ${K.act} to ring the bell.` : 'The bell rope. The bell is silent without its clapper.';
+    if (a && a.kind === 'light' && (a.L === F1 || a.L === F2)) return `Press ${K.act} and hold still to kindle the damp stair lamp.`;
+    if (S.final) return F1.on && F2.on ? 'Up! Ring the bell from the top landing.' : 'The stair is dark beyond the next lamp. Kindle it before the Warden reaches you.';
     if (!BL.on) return 'Light the Bell Lamp at the foot of the tower.';
-    return '';
+    if (!S.clapper) return "The bell has no clapper. Ostrel left it in the Low Ward, down the steps to the east.";
+    return 'Climb the tower stair. Kindle the damp lamps on the way up.';
   }
   if (a && a.kind === 'lower') return `Press ${K.act} to lower the lamp on its rope.`;
   if (a && a.kind === 'raise') return canSink() ? `You're standing in lamplight shadow. Press ${K.sink} to sink into it.` : `Lowered: long shadows. Press ${K.act} to raise it again.`;
@@ -307,7 +364,7 @@ function hint() {
 // —— Progress, saving and the nudge marker ——
 const SAVE = 'undershade.save.v1';
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(SAVE, JSON.stringify(v)) : localStorage.removeItem(SAVE); } catch (e) { } } };
-function save() { store.set({ rose: S.rose, ups: S.ups, spent: S.spent, notes: S.notes, stage: S.stage, glass: GLASS.filter(g => g.got).map(g => g.i), oil: OIL.map((o, i) => o.got ? i : -1).filter(i => i >= 0), seen: S.seen, caught: S.caught, time: Math.round(S.time) }); }
+function save() { store.set({ clapper: S.clapper, rose: S.rose, ups: S.ups, spent: S.spent, notes: S.notes, stage: S.stage, glass: GLASS.filter(g => g.got).map(g => g.i), oil: OIL.map((o, i) => o.got ? i : -1).filter(i => i >= 0), seen: S.seen, caught: S.caught, time: Math.round(S.time) }); }
 function progress() { S.stuckT = 0; save(); }
 function applyStage(st) {
   if (st >= 1) { LA.on = true; S.east = true; wick.root.position.set(.4, 0, 5.5); }
@@ -315,7 +372,7 @@ function applyStage(st) {
   if (st >= 3) { LC.on = true; LC.lowered = true; LC.setH(LC.low); wick.root.position.set(12, 0, -3.2); }
   if (st >= 4) { LG.on = true; S.gate = 1; S.gateT = 9; BOUNDS.x1 = 29.4; wick.root.position.set(12.9, 0, -3.6); ui.goal.textContent = 'Find a way to the bell tower'; }
   if (st >= 5) { R1.on = true; wick.root.position.set(22.8, 0, -3.0); }
-  if (st >= 6) { M2.on = true; R2.on = true; wick.root.position.set(26.0, 0, -4.4); ui.goal.textContent = 'Light the Bell Lamp'; }
+  if (st >= 6) { M2.on = true; R2.on = true; BOUNDS.x1 = LOW.x1; wick.root.position.set(26.0, 0, -4.4); ui.goal.textContent = 'Light the Bell Lamp'; }
   LAMPS.forEach(L => L.sync()); S.stage = st; S.check.copy(wick.root.position); S.snap = 3;
 }
 const marker = (() => { const c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'); g.fillStyle = '#efcf96';
@@ -335,7 +392,7 @@ function nudgeTarget() {
   return BL.light.position;
 }
 const v3b = new THREE.Vector3();
-const ZONES = [["Ostrel's Garden", p => p.z > 2 && p.x > 14.3], ['Lampwick Quay', p => p.z > 2 && p.x < -1.3], ['The Old Bridge', p => p.z > 2], ['North Quay', p => p.z < -2 && p.x < CUT[0]], ['Bellmarket', p => p.x > 14.3 && p.x < 21.4], ['Bell Plaza', p => p.x >= 21.4 && p.x < 25.6], ['The Bell Court', p => p.x >= 25.6], ['The Lamp Square', p => p.x > CUT[1]]];
+const ZONES = [["Ostrel's Garden", p => p.z > 2 && p.x > 14.3], ['Lampwick Quay', p => p.z > 2 && p.x < -1.3], ['The Old Bridge', p => p.z > 2], ['North Quay', p => p.z < -2 && p.x < CUT[0]], ['Bellmarket', p => p.x > 14.3 && p.x < 21.4], ['Bell Plaza', p => p.x >= 21.4 && p.x < 25.6], ['The Low Ward', p => p.x >= 31.6], ['The Bell Court', p => p.x >= 25.6], ['The Lamp Square', p => p.x > CUT[1]]];
 function banner(name) { ui.banner.textContent = name; ui.banner.classList.remove('on'); void ui.banner.offsetWidth; ui.banner.classList.add('on'); }
 const CAPS = [[.3, 'Every night the Snuffers walk the canal and put its lamps out.'], [3.4, 'Wick carries the last lit lantern.'], [6.2, 'Carry it to the bell tower, and the town will wake.']];
 
@@ -377,7 +434,7 @@ function loop() {
       if (!S.forced) { if (p.z > 2 && p.x > -1 && !S.east) { S.east = true; S.check.set(.4, 0, 5.5); S.stage = Math.max(S.stage, 1); }
         if (p.z < -2 && p.x < CUT[0]) { S.check.set(3.2, 0, -3.0); S.stage = Math.max(S.stage, 2); } if (p.x > CUT[1] && p.x < 13.8) { S.check.set(12, 0, -3.2); S.stage = Math.max(S.stage, 3); }
         if (p.x > 21.6 && p.x < 24.2) { S.check.copy(p); S.stage = Math.max(S.stage, 5); if (!S.metPlaza) { S.metPlaza = true; toast('Through the wall. Rose glass, rose shadow.', 3); } }
-        if (p.x > 25.6) { S.check.copy(p); S.stage = Math.max(S.stage, 6); ui.goal.textContent = 'Light the Bell Lamp'; }
+        if (p.x > 25.6 && p.x < 31.6) { S.check.copy(p); S.stage = Math.max(S.stage, 6); BOUNDS.x1 = LOW.x1; if (!BL.on) ui.goal.textContent = 'Light the Bell Lamp'; }
         progress(); }
       F.splash(p, false); S.mode = 'emerge-top'; }
       S.k = 0;
@@ -387,6 +444,12 @@ function loop() {
     post.fin.uniforms.wipe.value = 1 - THREE.MathUtils.smoothstep(k, 0, .9);
     if (S.k >= 1) { S.mode = S.mode === 'emerge-under' ? 'under' : 'play'; if (S.mode === 'under') S.underT = 0; wick.setSink(0); post.fin.uniforms.wipe.value = 0; }
   }
+  // ground height: Wick stands on stairs, shelves and the Low Ward floor
+  { const ty = G.surfAt(p.x, p.z); p.y += (ty - p.y) * Math.min(1, dt * 14); if (Math.abs(ty - p.y) < .002) p.y = ty; }
+  if (W.levelTick(dt) && LOW.target > LOW.level && S.mode === 'play' && !G.isLand(p.x, p.z) && p.x > LOW.x0) { p.set(32.2, 0, -6.2); S.snap = 2; toast('The water rose around you, and you scrambled back up to the shelf.', 4); }
+  if (S.kindle) { const K = S.kindle, L = K.L; if (S.mode !== 'play' || flat(p, L.group.position) > 1.5 || L.on) S.kindle = null;
+    else { K.t += dt; if (Math.floor(K.t * 4) !== Math.floor((K.t - dt) * 4)) { sfx.play('step'); F.twinkle(L.light.position); } if (K.t > 1.1) { S.kindle = null; L.on = true; L.boost = 2.6; L.sync(); sfx.play('light'); F.burst(L.light.position); buzz(15); } } }
+  finaleTick(dt);
   if (S.dashCd > 0) S.dashCd -= dt;
   if (S.dash) { const D = S.dash; D.t = Math.min(1, D.t + dt / .16); const k = THREE.MathUtils.smootherstep(D.t, 0, 1); p.x = D.fx + (D.tx - D.fx) * k; p.z = D.fz + (D.tz - D.fz) * k; if (D.t >= 1) S.dash = null; }
   if (S.mode === 'under') { S.underT += dt; if (S.underT > 4) S.seenUnder = true; S.oil -= dt / (S.ups.burn ? 32 : 16); if (S.oil <= 0) { S.oil = 0; startRise('oil'); } else if (!G.isShadow(p.x, p.z) && !S.dash) startRise('gone'); }
@@ -462,7 +525,7 @@ function loop() {
   else camExtra = THREE.MathUtils.lerp(camExtra, 1, 1 - Math.exp(-dt * 1.3));
   if (S.mode === 'intro') camExtra = 1.32 - .32 * THREE.MathUtils.smootherstep(S.introT, 3.4, 8.2);
   const ik = S.mode === 'intro' ? THREE.MathUtils.smootherstep(S.introT, 3.4, 8.2) : 1;
-  const goal = S.mode === 'intro' ? v3.set(THREE.MathUtils.lerp(9.5, THREE.MathUtils.clamp(p.x, -8.5, 9.8), ik), .9, THREE.MathUtils.lerp(-5.2, p.z - .6, ik)) : S.mode === 'title' ? v3.set(Math.sin(t * .08) * 4, .8, -3.5) : S.mode === 'won' ? v3.set(26.8, 5.2, -5.8) : v3.set(THREE.MathUtils.clamp(p.x, -8.5, S.gate ? 25.4 : 9.8), .9, THREE.MathUtils.clamp(p.z - .6, -4, 6));
+  const goal = S.mode === 'intro' ? v3.set(THREE.MathUtils.lerp(9.5, THREE.MathUtils.clamp(p.x, -8.5, 9.8), ik), .9, THREE.MathUtils.lerp(-5.2, p.z - .6, ik)) : S.mode === 'title' ? v3.set(Math.sin(t * .08) * 4, .8, -3.5) : S.mode === 'won' ? v3.set(26.8, 5.2, -5.8) : v3.set(THREE.MathUtils.clamp(p.x, -8.5, S.gate ? (S.stage >= 6 ? 38.6 : 25.4) : 9.8), .9 + p.y * .7, THREE.MathUtils.clamp(p.z - .6, -4, 6));
   camT.lerp(goal, S.snap ? 1 : 1 - Math.exp(-dt * (S.mode === 'title' ? .6 : 3))); if (S.snap) { S.snap--; camExtra = S.mode === 'won' ? camExtra : 1; }
   const pitch = .86, d = camDist * camExtra;
   camera.position.set(camT.x, camT.y + Math.sin(pitch) * d, camT.z + Math.cos(pitch) * d); camera.lookAt(camT);
@@ -520,7 +583,7 @@ function loop() {
 function begin(cont) {
   if (S.mode !== 'title') return; sfx.start(); ui.title.classList.remove('on'); document.body.classList.remove('title-on');
   const sv = store.get(); reset();
-  if (cont && sv) { applyStage(sv.stage); (sv.glass || []).forEach(i => { GLASS[i].got = true; }); S.glass = (sv.glass || []).length; (sv.oil || []).forEach(i => OIL[i].got = true); S.seen = sv.seen || 0; S.caught = sv.caught || 0; S.time = sv.time || 0; S.rose = !!sv.rose; S.ups = sv.ups || {}; S.spent = sv.spent || 0; S.notes = sv.notes || {}; if (S.rose) { document.body.classList.add('hasrose'); $('gkey').hidden = false; } S.zones = { 'Lampwick Quay': 1 }; banner(ZONES.find(([, f]) => f(wick.root.position))[0]); }
+  if (cont && sv) { applyStage(sv.stage); (sv.glass || []).forEach(i => { GLASS[i].got = true; }); S.glass = (sv.glass || []).length; (sv.oil || []).forEach(i => OIL[i].got = true); S.seen = sv.seen || 0; S.caught = sv.caught || 0; S.time = sv.time || 0; S.rose = !!sv.rose; S.clapper = !!sv.clapper; W.clapper.g.visible = !S.clapper; S.ups = sv.ups || {}; S.spent = sv.spent || 0; S.notes = sv.notes || {}; if (S.rose) { document.body.classList.add('hasrose'); $('gkey').hidden = false; } S.zones = { 'Lampwick Quay': 1 }; banner(ZONES.find(([, f]) => f(wick.root.position))[0]); }
   else { store.set(null); S.mode = 'intro'; S.introT = 0; document.body.classList.add('cine'); S.zones = { 'Lampwick Quay': 1 }; setTimeout(() => S.mode === 'play' || banner('Lampwick Quay'), 8800); }
   input.clear();
 }
@@ -535,18 +598,19 @@ $('c').addEventListener('pointerdown', () => { if (S.mode === 'intro') S.skip = 
 function setPause(on) { S.paused = on; S.pausedDrawn = false; ui.pause.classList.toggle('on', on); document.body.classList.toggle('paused', on); if (on) $('resume').focus(); clock.getDelta(); }
 $('pausebtn').addEventListener('click', e => { e.currentTarget.blur(); if (!['title', 'won'].includes(S.mode)) setPause(true); });
 $('resume').addEventListener('click', () => setPause(false));
-$('retry').addEventListener('click', () => { setPause(false); if (U.on) setUnder(false); S.mode = 'play'; wick.setSink(0); post.fin.uniforms.wipe.value = 0; dropLamp(); wick.root.position.copy(S.check); S.snap = 3; NS.forEach(n => n.reset()); });
+$('retry').addEventListener('click', () => { setPause(false); S.final = null; S.kindle = null; N4.root.visible = false; if (U.on) setUnder(false); S.mode = 'play'; wick.setSink(0); post.fin.uniforms.wipe.value = 0; dropLamp(); wick.root.position.copy(S.check); S.snap = 3; NS.forEach(n => n.reset()); });
 $('restart').addEventListener('click', () => { setPause(false); store.set(null); reset(); S.zones = { 'Lampwick Quay': 1 }; banner('Lampwick Quay'); });
 $('quality').addEventListener('click', e => { S.lowQ = !S.lowQ; e.currentTarget.textContent = 'Picture: ' + (S.lowQ ? 'faster' : 'sharper'); scale = S.lowQ ? scale * .7 : baseScale; resize(); try { localStorage.setItem('undershade.lowq', S.lowQ ? '1' : ''); } catch (e) { } });
 $('gentle').addEventListener('click', e => { S.gentle = !S.gentle; e.currentTarget.textContent = 'Gentle mode: ' + (S.gentle ? 'on' : 'off'); try { localStorage.setItem('undershade.gentle', S.gentle ? '1' : '0'); } catch (er) { } });
 $('gentle').textContent = 'Gentle mode: ' + (S.gentle ? 'on' : 'off');
 $('buzz').addEventListener('click', e => { buzzOn = !buzzOn; e.currentTarget.textContent = 'Vibration: ' + (buzzOn ? 'on' : 'off'); try { localStorage.setItem('undershade.buzz', buzzOn ? '1' : '0'); } catch (er) { } if (buzzOn) buzz(20); });
 $('buzz').textContent = 'Vibration: ' + (buzzOn ? 'on' : 'off'); if (!navigator.vibrate) $('buzz').hidden = true;
+$('install').addEventListener('click', async e => { const ev = window.__install; if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (er) { } window.__install = null; e.currentTarget.hidden = true; });
 $('mapbtn').addEventListener('click', () => { setPause(false); drawMap(); openCard($('mapcard')); });
 $('mapok').addEventListener('click', () => closeCard());
 // —— The town map: drawn from the same grid the game walks on ——
 function drawMap() {
-  const cv = $('map'), X0 = -13.6, X1 = 29.4, Z0 = -7.4, Z1 = 9.4, PPM = 20, w = Math.round((X1 - X0) * PPM), h = Math.round((Z1 - Z0) * PPM);
+  const cv = $('map'), X0 = -13.6, X1 = 41.6, Z0 = -7.4, Z1 = 9.4, PPM = 20, w = Math.round((X1 - X0) * PPM), h = Math.round((Z1 - Z0) * PPM);
   cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), D = im.data;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const wx = X0 + (x + .5) / PPM, wz = Z0 + (y + .5) / PPM, k = G.idx(wx, wz), o = (y * w + x) * 4;
     let c = k < 0 ? [20, 14, 24] : G.water[k] ? [22, 32, 58] : G.solid[k] ? [58, 40, 44] : [118, 104, 96];
@@ -561,7 +625,7 @@ function drawMap() {
   for (const n of W.notes) if (S.notes[n.id]) { const [x, y] = P(n.pos.x, n.pos.z); g.fillStyle = '#efcf96'; g.fillRect(x - 5, y - 6, 10, 12); }
   const [wx, wy] = P(wick.root.position.x, wick.root.position.z); g.fillStyle = '#d8345f'; g.strokeStyle = '#fff2d8'; g.lineWidth = 3; g.beginPath(); g.moveTo(wx, wy - 12); g.lineTo(wx + 9, wy + 8); g.lineTo(wx - 9, wy + 8); g.closePath(); g.fill(); g.stroke();
   g.font = '600 22px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.fillStyle = '#f3dfb4'; g.shadowColor = '#000'; g.shadowBlur = 6;
-  for (const [t, x, z] of [['Lampwick Quay', -7.5, 8.6], ['The Old Bridge', 5, 8.6], ['North Quay', -4, -6.4], ['Lamp Square', 11.5, -6.6], ['Bellmarket', 17.6, -6.4], ['Plaza', 22.9, -6.4], ['Court', 27.6, -2.6], ['Garden', 18.2, 8.9]]) {
+  for (const [t, x, z] of [['Lampwick Quay', -7.5, 8.6], ['The Old Bridge', 5, 8.6], ['North Quay', -4, -6.4], ['Lamp Square', 11.5, -6.6], ['Bellmarket', 17.6, -6.4], ['Plaza', 22.9, -6.4], ['Court', 27.6, -2.6], ['Garden', 18.2, 8.9], ['Low Ward', 36.5, -6.6]]) {
     if (!S.gate && x > 13.9) continue; const [px, py] = P(x, z); g.fillText(t, px, py); }
   g.shadowBlur = 0;
   const area = gl => gl.x < -1.3 && gl.z > 2 ? 0 : gl.x < 13.9 ? 1 : gl.z > 0 ? 3 : 2, names = ['Lampwick Quay', 'the canal and Lamp Square', 'Bellmarket', "Ostrel's Garden"], cnt = [0, 0, 0, 0], got = [0, 0, 0, 0];

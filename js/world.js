@@ -11,7 +11,22 @@ export const WATER_Y = -0.6, CANAL = [-2, 2];
 export const BOUNDS = { x0: -13.6, x1: 13.6, z0: -7.2, z1: 9.4 };
 export const CUT = [8.4, 11.0, -8.2];   // the side cut: x from, x to, north end
 export const MOAT = [24.2, 25.6, -7.8];   // Bellmarket's moat before the bell tower court
-export const isWater = (x, z) => (z > CANAL[0] && z < CANAL[1]) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]) || (x > MOAT[0] && x < MOAT[1] && z > MOAT[2] && z <= CANAL[0]);
+// The Low Ward: a sunken quarter east of the bell court whose water level is set by a sluice wheel. Floor features are
+// [x0, z0, x1, z1, height]; anything below the water level is water, and every lamp's shadows are recomputed as it moves.
+export const LOW = { x0: 31.6, x1: 41.4, z0: -7.6, z1: -2.4, level: -.55, hi: -.55, lo: -1.3, target: -.55 };
+const LOWF = [[31.6, -7.6, 32.6, -4.0, 0], [31.6, -4.0, 31.85, -2.4, -.2], [31.85, -4.0, 32.1, -2.4, -.4], [32.1, -4.0, 32.35, -2.4, -.6], [32.35, -4.0, 32.6, -2.4, -.8],
+  [35.6, -7.6, 36.6, -2.4, -1.8], [37.1, -6.8, 38.1, -5.8, -.2]];
+// the bell tower's outside stair, landing by landing (the finale climbs it)
+export const PADS = [[29.0, -3.5, 30.0, -2.6, .5], [29.0, -4.4, 30.0, -3.5, 1.0], [29.0, -5.3, 30.0, -4.4, 1.5], [29.0, -6.2, 30.0, -5.3, 2.0], [29.0, -7.1, 30.0, -6.2, 2.5]];
+const inBox = (x, z, b) => x >= b[0] && x < b[2] && z >= b[1] && z < b[3];
+export const inLow = (x, z) => x >= LOW.x0 && x < LOW.x1 && z >= LOW.z0 && z < LOW.z1;
+export function floorAt(x, z) {
+  for (const b of PADS) if (inBox(x, z, b)) return b[4];
+  if (inLow(x, z)) { for (const b of LOWF) if (inBox(x, z, b)) return b[4]; return -1.0; }
+  return 0;
+}
+export const isWater = (x, z) => (z > CANAL[0] && z < CANAL[1]) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]) || (x > MOAT[0] && x < MOAT[1] && z > MOAT[2] && z <= CANAL[0]) || (inLow(x, z) && floorAt(x, z) < LOW.level);
+export const surfaceAt = (x, z) => inLow(x, z) ? Math.max(floorAt(x, z), LOW.level) : isWater(x, z) ? WATER_Y : floorAt(x, z);
 
 // puddles: a 16 m roughness map over the 4 m cobble tile, so the wet patches never visibly repeat
 function wet(m, seed) {
@@ -29,8 +44,8 @@ export function buildWorld(Q) {
   const scene = new THREE.Scene(), MM = mats();
   const FOG = new THREE.Color('#141a2c');
   scene.fog = new THREE.FogExp2(FOG, .028);
-  const grid = new ShadeGrid({ x0: -16, x1: 31, z0: -14, z1: 12, ppm: 12,
-    surfaceAt: (x, z) => isWater(x, z) ? WATER_Y : 0,
+  const grid = new ShadeGrid({ x0: -16, x1: 43, z0: -14, z1: 12, ppm: 12,
+    surfaceAt,
     waterAt: isWater });
   const W = { scene, grid, lamps: {}, hooks: [], anim: [], under: { hide: [], show: [] }, windows: [], winLights: [] };
   const add = (o, cast = true, recv = true) => { o.traverse(m => { if (m.isMesh) { m.castShadow = m.castShadow && cast; m.receiveShadow = recv; } }); scene.add(o); return o; };
@@ -64,7 +79,7 @@ export function buildWorld(Q) {
   quay(2, 16, cob);
   // north quay: split by the side cut that runs up to the houses
   { const g = new THREE.Group(), bx = (x0, x1, z0, z1, cast = true) => { g.add(mesh(new THREE.BoxGeometry(x1 - x0, 1.6, z1 - z0).translate((x0 + x1) / 2, -.8, (z0 + z1) / 2), cob2, { cast: false })); occ([x0, -1.6, z0, x1, 0, z1], { walk: true, cast }); };
-    bx(-40, CUT[0], -20, -2); bx(CUT[1], 14, -20, -2); bx(14, MOAT[0], -20, -2, false); bx(MOAT[1], 40, -20, -2, false); bx(CUT[0], CUT[1], -20, CUT[2]); bx(MOAT[0], MOAT[1], -20, MOAT[2], false);
+    bx(-40, CUT[0], -20, -2); bx(CUT[1], 14, -20, -2); bx(14, MOAT[0], -20, -2, false); bx(MOAT[1], LOW.x0, -20, -2, false); bx(LOW.x1, 48, -20, -2, false); bx(LOW.x0, LOW.x1, -20, LOW.z0, false); bx(CUT[0], CUT[1], -20, CUT[2]); bx(MOAT[0], MOAT[1], -20, MOAT[2], false);
     const kb = (w, d, x, z) => g.add(mesh(new THREE.BoxGeometry(w, .16, d).translate(x, .04, z), kerb));
     kb(CUT[0] + 40, .5, (CUT[0] - 40) / 2, -2.25); kb(MOAT[0] - CUT[1], .5, (CUT[1] + MOAT[0]) / 2, -2.25); kb(40 - MOAT[1], .5, (MOAT[1] + 40) / 2, -2.25);
     kb(.5, -2 - MOAT[2], MOAT[0] - .25, (MOAT[2] - 2) / 2); kb(.5, -2 - MOAT[2], MOAT[1] + .25, (MOAT[2] - 2) / 2);
@@ -263,7 +278,7 @@ export function buildWorld(Q) {
     // the south bank stops at a garden wall
     add(mesh(new THREE.BoxGeometry(.5, 2.2, 7.6).translate(14.1, 1.1, 5.8), wallM)); add(mesh(new THREE.BoxGeometry(.7, .16, 7.8).translate(14.1, 2.25, 5.8), kerb)); occ([13.85, 0, 2.0, 14.35, 2.2, 9.6]);
     // the last row of houses closes the court
-    add(mesh(new THREE.BoxGeometry(1.0, 2.4, 9.6).translate(30.2, 1.2, -4.6), wallM)); occ([29.6, 0, -9.4, 30.8, 2.4, -2.0]); }
+    add(mesh(new THREE.BoxGeometry(1.0, 2.6, 9.6).translate(41.9, 1.3, -4.6), wallM)); occ([41.4, -1, -9.4, 42.4, 2.6, -2.0]); }
   // Mags the glazier's stall: a counter, a striped awning, and panes of coloured glass catching the light
   const awn = (a, b) => { const P = new PX(32, 16); P.fill((x, y) => { const c = ((x >> 2) % 2) ? a : b, v = .55 + (h2(x, y, 6) - .5) * .25 - (y > 12 ? .2 : 0); return ramp([hex(c).map(q => q * .45 | 0), hex(c).map(q => q * .75 | 0), hex(c)])(v, x, y); });
     for (let x = 0; x < 32; x++) if (x % 4 === 1) { P.set(x, 15, [0, 0, 0], 0); } return texOf(P.done()); };
@@ -359,6 +374,56 @@ export function buildWorld(Q) {
     scene.add(ff); W.anim.push(t => ff.userData.update(t)); W.under.hide.push(ff);
     W.gardenAt = new THREE.Vector3(17, 0, 3); }
 
+  // —————————— The bell tower's outside stair (the finale climbs it) ——————————
+  { const sm = mat(rock(48, 48, { seed: 71, cols: ['#1c1a22', '#2e2b34', '#423e48', '#58535e', '#706a74'] }));
+    PADS.forEach(([x0, z0, x1, z1, h], i) => { add(mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0).translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2), sm)); add(mesh(new THREE.BoxGeometry(x1 - x0 + .06, .08, z1 - z0 + .06).translate((x0 + x1) / 2, h + .02, (z0 + z1) / 2), kerb));
+      occ([x0, 0, z0, x1, h, z1], { walk: true });
+      // a low parapet on the open (east) side of each landing: it throws a ledge of shadow along the stair
+      add(mesh(new THREE.BoxGeometry(.12, .32, z1 - z0).translate(x1 - .06, h + .16, (z0 + z1) / 2), kerb)); });
+    // the bell rope hangs from the belfry down to the top landing
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 5.2, 5).translate(0, -2.6, 0), new THREE.MeshStandardMaterial({ color: '#b09060', roughness: 1 })); rope.position.set(29.3, 8.4, -6.65); rope.rotation.z = .08; rope.castShadow = true; scene.add(rope);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), rope.material); knot.position.set(29.1, 3.25, -6.65); scene.add(knot); W.rope = { rope, knot, at: new THREE.Vector3(29.25, 2.5, -6.65) };
+    makeLamp('F1', { kind: 'post', base: new THREE.Vector3(29.15, 1.0, -3.9), h: 1.25, arm: .26, R: 3.0, LR: 5, I: 14 });
+    makeLamp('F2', { kind: 'post', base: new THREE.Vector3(29.15, 2.0, -5.75), h: 1.25, arm: .26, R: 3.0, LR: 5, I: 14 });
+    W.F1 = W.lamps.F1; W.F2 = W.lamps.F2; }
+
+  // —————————— The Low Ward: a flooded quarter below the bell court ——————————
+  { const lm = mat(cobbles(96, 96, { seed: 19, cell: 6, cols: ['#121a1c', '#1e2a2c', '#2c3c3c', '#3c5050', '#4e6462'] })), sm = mat(rock(48, 48, { seed: 81, cols: ['#161a20', '#232a30', '#323b42', '#435058', '#566670'] }));
+    const fb = (x0, z0, x1, z1, top, m = lm) => { add(mesh(new THREE.BoxGeometry(x1 - x0, top + 2.6, z1 - z0).translate((x0 + x1) / 2, (top - 2.6) / 2, (z0 + z1) / 2), m, { cast: false }), false, true); occ([x0, -2.6, z0, x1, top, z1], { walk: true }); };
+    fb(32.6, LOW.z0, 35.6, LOW.z1, -1); fb(36.6, LOW.z0, 37.1, LOW.z1, -1); fb(38.1, LOW.z0, LOW.x1, LOW.z1, -1); fb(37.1, LOW.z0, 38.1, -6.8, -1); fb(37.1, -5.8, 38.1, LOW.z1, -1);
+    fb(35.6, LOW.z0, 36.6, LOW.z1, -1.8, sm);                       // the old channel, always under water
+    fb(LOW.x0, LOW.z0, 32.6, -4.0, 0, cob2);                          // a shelf at court level, with the sluice wheel
+    [[31.6, -.2], [31.85, -.4], [32.1, -.6], [32.35, -.8]].forEach(([x, h]) => fb(x, -4.0, x + .25, LOW.z1, h, sm));
+    fb(37.1, -6.8, 38.1, -5.8, -.2, sm);                              // the plinth where Ostrel left the clapper
+    // the dyke that keeps the canal out, and the ward's back wall
+    add(mesh(new THREE.BoxGeometry(LOW.x1 - LOW.x0, 1.5, .4).translate((LOW.x0 + LOW.x1) / 2, -.25, -2.2), wallM)); occ([LOW.x0, -1, -2.4, LOW.x1, .5, -2.0]);
+    add(mesh(new THREE.BoxGeometry(LOW.x1 - LOW.x0, 1.2, .3).translate((LOW.x0 + LOW.x1) / 2, -.4, LOW.z0 - .15), wallM)); occ([LOW.x0, -1, LOW.z0 - .3, LOW.x1, .2, LOW.z0]);
+    // a broken column and a stone pier stand in the ward; their shadows are the ways across
+    { const c = mesh(new THREE.CylinderGeometry(.26, .3, 2.2, 8).translate(34.85, .1, -5.85), sm); add(c); const cap = mesh(new THREE.BoxGeometry(.7, .14, .7).translate(34.85, 1.25, -5.85), sm); add(cap); occ([34.55, -1, -6.15, 35.15, 1.2, -5.55]); }
+    { const c = mesh(new THREE.BoxGeometry(.6, 1.5, .6).translate(39.6, -.25, -4.2), sm); add(c); occ([39.3, -1, -4.5, 39.9, .5, -3.9]); }
+    // the water: same shader as the canal, at the ward's own level
+    const ww = new THREE.Mesh(new THREE.PlaneGeometry(LOW.x1 - LOW.x0, LOW.z1 - LOW.z0).rotateX(-Math.PI / 2).translate((LOW.x0 + LOW.x1) / 2, 0, (LOW.z0 + LOW.z1) / 2), W.water.material); ww.position.y = LOW.level; scene.add(ww);
+    // the sluice wheel
+    const wheel = new THREE.Group(); const rim = new THREE.Mesh(new THREE.TorusGeometry(.42, .05, 6, 18), brass); wheel.add(rim);
+    for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.84, .04, .04), blackIron); sp.rotation.z = i * Math.PI / 4; wheel.add(sp); }
+    wheel.position.set(32.0, .9, -7.25); scene.add(wheel); const stand = mesh(new THREE.BoxGeometry(.2, .9, .2).translate(32.0, .45, -7.35), plankM()); add(stand); occ([31.85, 0, -7.5, 32.15, .9, -7.2]);
+    W.sluice = { wheel, at: new THREE.Vector3(32.0, 0, -6.95) };
+    // a lamp on the shelf, and a lamp on a raft in the channel that rises and falls with the water
+    makeLamp('LW', { kind: 'post', base: new THREE.Vector3(32.2, 0, -5.4), h: 1.8, arm: .32, R: 6.0, LR: 8, I: 22 });
+    // the clapper on its plinth
+    const clap = new THREE.Group(); const cb = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), brass); cb.position.y = .16; clap.add(cb); const cs = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .5, 6).rotateZ(1.3), brass); cs.position.set(.2, .1, 0); clap.add(cs);
+    clap.position.set(37.6, -.2, -6.3); clap.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(clap); W.clapper = { g: clap, at: new THREE.Vector3(37.6, 0, -6.3) };
+    note('ward', 32.45, -7.3, .95); note('flood', 37.95, -5.95, .15); W.notes[W.notes.length - 1].mesh.rotation.x = -Math.PI / 2 + .25;
+    W.lowWater = ww;
+    W.setLevel = hi => { LOW.target = hi ? LOW.hi : LOW.lo; };
+    W.levelTick = dt => {
+      const d = LOW.target - LOW.level; if (Math.abs(d) < 1e-4) return false;
+      LOW.level += Math.sign(d) * Math.min(Math.abs(d), dt * .22); ww.position.y = LOW.level;
+      wheel.rotation.z += dt * 2 * Math.sign(d);
+      W._lvT = (W._lvT || 0) - dt; if (W._lvT <= 0 || Math.abs(LOW.target - LOW.level) < 1e-4) { W._lvT = Q.mobile ? .3 : .2; grid.resurf(LOW.x0, LOW.z0, LOW.x1, LOW.z1); }
+      return true; };
+    }
+
   // —— Houses on the north bank (windows face the canal) ——
   const H1 = [
     { x: -11.2, z: -10.2, w: 4.6, d: 4.2, h: 4.4, wall: 'wall', roof: 'roof', door: 1.2, windows: [[-1.2, 1.9]], upper: [[-1.0, 3.4], [1.1, 3.4]] },
@@ -371,7 +436,9 @@ export function buildWorld(Q) {
     // Bellmarket
     { x: 19.8, z: -9.7, w: 4.6, d: 4.6, h: 4.8, wall: 'wall2', roof: 'roof3', door: -1.2, windows: [[1.1, 1.9]], upper: [[-1, 3.6], [1.1, 3.6]] },
     { x: 24.6, z: -10.0, w: 4.8, d: 4.8, h: 5.6, wall: 'wall', roof: 'roof2', windows: [[-1.1, 1.9]], upper: [[-1.1, 4.0], [1.1, 4.0]] },
-    { x: 32.4, z: -5.6, w: 4.0, d: 6.6, h: 3.6, wall: 'wall3', roof: 'roof', windows: [] },
+    { x: 33.6, z: -10.2, w: 4.4, d: 4.6, h: 5.2, wall: 'wall3', roof: 'roof', windows: [[0, 1.9]], upper: [[-1, 3.7], [1.1, 3.7]] },
+    { x: 38.6, z: -10.0, w: 4.8, d: 4.4, h: 4.4, wall: 'wall2', roof: 'roof3', windows: [[1.1, 1.9]], upper: [[-1, 3.3]] },
+    { x: 44.4, z: -5.2, w: 4.0, d: 7.0, h: 4.0, wall: 'wall', roof: 'roof2', windows: [] },
   ];
   for (const o of H1) { const hh = house(o); add(hh); hh.userData.windows.forEach(q => { q.material = q.material.clone(); q.material.emissiveIntensity = .0; W.windows.push(q); }); occ([o.x - o.w / 2, 0, o.z - o.d / 2, o.x + o.w / 2, o.h, o.z + o.d / 2]); }
   // a few windows already lit (somebody is home)

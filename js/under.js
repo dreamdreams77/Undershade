@@ -21,7 +21,7 @@ function staticMat(grid, map) {
         if (abs(n.y) > .55) {
           vec2 c = floor(vW.xz * 12.);
           vec4 g = texture2D(uGrid, (c / 12. + .5 / 12. - uGMin) / uGSize);
-          float surf = g.b > .5 ? -.6 : 0.;
+          float surf = g.a * 8. - 2.;
           if (vW.y > surf + .12) {                     // tops of things: ink with a diagonal paper hatch
             on = mod(c.x + c.y, 5.) < 1. ? 1. : 0.;
           } else if (g.r > .5) {                       // lamp shadow: solid paper ground, with a fine ink grain
