@@ -51,15 +51,42 @@ export class Sfx {
     if (heavy) { const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(45, t + .1); og.gain.setValueAtTime(v * .6, t); og.gain.exponentialRampToValueAtTime(.0005, t + .14); o.connect(og); og.connect(out); o.start(t); o.stop(t + .16); } }
   // a bronze bell: inharmonic partials, each a sine with its own long decay
   bell(t, f = 98, v = .16) { for (const [r, a, d] of [[.5, .5, 7], [1, 1, 6], [1.19, .5, 4], [1.5, .35, 3.5], [2, .45, 3], [2.51, .25, 2.2], [2.66, .2, 2], [3.01, .15, 1.6], [4.07, .08, 1.1]]) this.tone(f * r, t, d, v * a, 'sine'); this.noise(t, .08, 3000, 1, v * .6); }
-  tick() {   // music box: a pentatonic phrase now and then; lower and sparser below
-    if (!this.ctx || this.muted) return; const c = this.ctx;
-    if (c.currentTime < this.next) return;
-    const S = this.under ? [110, 130.8, 164.8, 196, 220] : [523.3, 587.3, 659.3, 784, 880, 1046.5];
-    const n = this.under ? 1 + (Math.random() * 2 | 0) : 2 + (Math.random() * 3 | 0);
-    if (!this.under) { this.ch = ((this.ch || 0) + 1 + (Math.random() < .3 ? 1 : 0)) % 4; const r = [130.8, 110, 146.8, 98][this.ch];   // a slow pad under the music box
-      for (const m of [1, 1.5, 2.52]) { const o = this.tone(r * m, c.currentTime + .05, 7, .012, 'triangle', true, 1.8); o.detune.value = (Math.random() - .5) * 8; } }
-    let t = c.currentTime + .05; for (let i = 0; i < n; i++) { const f = S[Math.random() * S.length | 0]; this.tone(f, t, this.under ? 3 : 2.2, this.under ? .05 : .035, 'triangle'); if (!this.under) this.tone(f * 2, t, 1.2, .012); t += .28 + Math.random() * .35; }
-    this.next = t + (this.under ? 4 : 2.5) + Math.random() * 3;
+  // version two: a fuller score that grows with the town. A slow eight-bar progression; layers come in as more lamps
+  // are lit (level 0..1): pad always, then bass, the music box melody, strings, a celesta counter-line and soft brushes,
+  // and a warm horn swell at the end. Notes are scheduled a bar ahead, so the frame rate never touches the timing.
+  setLevel(k) { this.level = Math.max(0, Math.min(1, k)); }
+  voice(f, t, dur, v, type = 'sawtooth', cut = 1200, att = .6, rel = 1.2) {   // a sustained note through its own low-pass
+    const c = this.ctx, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = (Math.random() - .5) * 10;
+    lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .4;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.setValueAtTime(v, t + Math.max(att, dur - rel)); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.verb); o.start(t); o.stop(t + dur + .05);
+  }
+  tick() {
+    if (!this.ctx || this.muted) return; const c = this.ctx, now = c.currentTime;
+    if (this.bar === undefined) { this.bar = 0; this.nextBar = now + .4; this.level = this.level ?? 0; }
+    while (this.nextBar < now + .25) { this.playBar(this.nextBar, this.bar++); this.nextBar += this.barLen(); }
+  }
+  barLen() { return 4 * 60 / (this.under ? 56 : 66); }
+  playBar(t0, n) {
+    const PROG = [[73.42, 0], [58.27, 1], [87.31, 1], [65.41, 1], [73.42, 0], [98.0, 0], [58.27, 1], [55.0, 1]];   // root Hz, major?
+    const [root, maj] = PROG[n % 8], tri = maj ? [0, 4, 7] : [0, 3, 7], st = i => Math.pow(2, i / 12), beat = this.barLen() / 4, k = this.level ?? 0, u = this.under;
+    const rnd = (a => () => { a = (a * 16807) % 2147483647; return a / 2147483647; })(n * 7919 + 13);
+    // pad: always, softer below
+    for (const i of tri) this.voice(root * 2 * st(i), t0, beat * 4.4, u ? .012 : .016, 'triangle', 900, 1.4, 1.6);
+    if (k >= .12 || u) {   // bass, plucked on one and three
+      for (const b of u ? [0] : [0, 2]) { const o = this.tone(root * (b ? 1.5 : 1), t0 + b * beat, beat * 1.8, u ? .07 : .09, 'sine', false, .01); if (b) o.frequency.value = root * st(7); } }
+    if (u) return;
+    if (k >= .25) {   // music box: chord tones and a passing note, two octaves up; busier as the town brightens
+      const scale = [0, 2, 3, 5, 7, 9, 10], notes = 3 + Math.floor(k * 5);
+      let last = tri[rnd() * 3 | 0];
+      for (let i = 0; i < 8; i++) { if (rnd() > notes / 8) continue; const step = rnd() < .65 ? tri[rnd() * 3 | 0] + (rnd() < .3 ? 12 : 0) : scale[rnd() * 7 | 0] + (rnd() < .4 ? 12 : 0); last = step;
+        this.tone(root * 8 * st(step), t0 + i * beat / 2, 1.8, .032, 'triangle'); this.tone(root * 16 * st(step), t0 + i * beat / 2, .8, .009); } }
+    if (k >= .45) {   // strings: the third and the fifth, held across the bar
+      for (const i of [tri[1], tri[2], 12]) this.voice(root * 4 * st(i), t0, beat * 4.2, .011 + k * .006, 'sawtooth', 1400 + k * 900, 1.1, 1.3); }
+    if (k >= .7) {   // celesta answering on the off-beats, and soft brushes
+      for (const b of [1.5, 3.5]) if (rnd() < .8) this.tone(root * 16 * st(tri[rnd() * 3 | 0]), t0 + b * beat, 1.2, .018, 'sine');
+      for (let b = 0; b < 4; b++) this.noise(t0 + b * beat + (b % 2 ? .02 : 0), .12, 7000, .8, b % 2 ? .02 : .012); }
+    if (k >= .9) this.voice(root * 2, t0, beat * 4, .03, 'square', 520, 1.6, 1.4);   // horn swell
   }
   setUnder(on) { if (!this.ctx) return; this.under = on; const t = this.ctx.currentTime; this.muff.frequency.setTargetAtTime(on ? 620 : 18000, t, on ? .12 : .35); this.drone.gain.setTargetAtTime(on ? .9 : 0, t, .4); this.water.gain.setTargetAtTime(on ? .08 : .5, t, .4); }
   play(name) {
@@ -86,7 +113,16 @@ export class Sfx {
     if (name === 'upgrade') { [523.3, 784, 1046.5, 1568].forEach((f, i) => this.tone(f, t + i * .09, 1.4, .04, 'triangle')); }
     if (name === 'gate') { for (let i = 0; i < 10; i++) this.noise(t + i * .09, .06, 1400 + (i % 3) * 400, 7, .1); this.bell(t + 1.1, 196, .05); const o = this.tone(70, t + .9, 1.4, .1, 'sawtooth'); o.frequency.exponentialRampToValueAtTime(40, t + 2); }
     if (name === 'bell') { this.bell(t, 98, .18); }
+    if (name === 'flutter') { for (let i = 0; i < 5; i++) this.noise(t + i * .045, .04, 2200 + Math.random() * 1600, 3, .05); }
+    if (name === 'hood') { const bp = this.noise(t, .25, 900, 1, .12); bp.frequency.exponentialRampToValueAtTime(300, t + .2); this.tone(220, t, .3, .03, 'triangle'); }
+    if (name === 'unhood') { const bp = this.noise(t, .25, 400, 1, .12); bp.frequency.exponentialRampToValueAtTime(1400, t + .2); this.tone(330, t, .3, .03, 'triangle'); }
     if (name === 'win') { [523.3, 659.3, 784, 1046.5, 1318.5, 1568].forEach((f, i) => this.tone(f, t + i * .16, 3.5, .05, 'triangle')); this.tone(130.8, t, 5, .08, 'sine'); }
   }
+  // passing showers: a hiss of rain that swells and fades (k 0..1)
+  setRain(k) { if (!this.ctx) return; const c = this.ctx;
+    if (!this.rainG) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = c.createBufferSource(); s.buffer = b; s.loop = true; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+      this.rainG = c.createGain(); this.rainG.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(this.rainG); this.rainG.connect(this.master); s.start(); }
+    this.rainG.gain.setTargetAtTime(k * .16, c.currentTime, .3); }
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : .8; return this.muted; }
 }

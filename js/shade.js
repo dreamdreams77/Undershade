@@ -5,6 +5,7 @@
 // so what you see is what you can walk on.
 import * as THREE from 'three';
 
+const BIT = { amber: 1, rose: 2, sea: 4 };
 export class ShadeGrid {
   constructor(o) {
     this.x0 = o.x0; this.z0 = o.z0; this.ppm = o.ppm ?? 12;
@@ -40,7 +41,9 @@ export class ShadeGrid {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = this.x0 + (i + .5) / this.ppm, z = this.z0 + (j + .5) / this.ppm, k = j * this.W + i; this.surf[k] = this.surfaceAt(x, z); this.water[k] = this.waterAt(x, z) ? 1 : 0; }
     for (const L of this.lamps) if (L.p.x + L.R > x0 && L.p.x - L.R < x1 && L.p.z + L.R > z0 && L.p.z - L.R < z1) L.dirty = true;
     this._extra = [i0, i1, j0, j1]; this._force = true; }
-  isOther(x, z) { const k = this.idx(x, z); return k >= 0 && this.other[k] === 1; }
+  // other[] holds one bit for each glass colour whose shadow covers the cell (amber 1, rose 2, sea-blue 4), the worn colour left out
+  isOther(x, z) { const k = this.idx(x, z); return k >= 0 && this.other[k] !== 0; }
+  holdsFor(x, z, col) { const k = this.idx(x, z); if (k < 0) return false; return col === this.glass ? this.shadow[k] === 1 : (this.other[k] & (BIT[col] || 0)) !== 0; }
   isShadow(x, z) { const k = this.idx(x, z); return k >= 0 && this.shadow[k] === 1; }
   isLand(x, z) { const k = this.idx(x, z); return k >= 0 && !this.water[k] && !this.solid[k]; }
   litAt(x, z) { const k = this.idx(x, z); return k >= 0 ? this.lit[k] : 0; }
@@ -83,11 +86,12 @@ export class ShadeGrid {
     this._force = false; this._full = false; if (!r) return false;
     // shadows hold only in the colour of Wick's lantern glass: rose lamps make rose shadows, and only rose light can break them
     // the other glass's shadows are kept too, so the underside can show them faintly (R = 70) where a swap would hold
-    const N = this.W * this.H, D = this.data, on = this.lamps.filter(L => L.on), mine = on.filter(L => L.col === this.glass), other = on.filter(L => L.col !== this.glass);
+    const N = this.W * this.H, D = this.data, on = this.lamps.filter(L => L.on), mine = on.filter(L => L.col === this.glass);
+    const others = Object.keys(BIT).filter(c => c !== this.glass).map(c => [BIT[c], on.filter(L => L.col === c)]).filter(o => o[1].length);
     for (let j = r[2]; j <= r[3]; j++) for (let k = j * this.W + r[0], ke = j * this.W + r[1]; k <= ke; k++) {
-      let v = 0, vm = 0, vo = 0, b = 0, bo = 0; for (const L of mine) { const q = L.vis[k]; if (q > vm) vm = q; b |= L.blk[k]; } for (const L of other) { const q = L.vis[k]; if (q > vo) vo = q; bo |= L.blk[k]; }
-      v = vm > vo ? vm : vo;
-      const sh = b && vm === 0 ? 1 : 0, so = bo && vo === 0 ? 1 : 0; this.shadow[k] = sh; this.other[k] = so; this.lit[k] = v;
+      let v = 0, vm = 0, b = 0, so = 0; for (const L of mine) { const q = L.vis[k]; if (q > vm) vm = q; b |= L.blk[k]; } v = vm;
+      for (const [bit, ls] of others) { let vo = 0, bo = 0; for (const L of ls) { const q = L.vis[k]; if (q > vo) vo = q; bo |= L.blk[k]; } if (vo > v) v = vo; if (bo && vo === 0) so |= bit; }
+      const sh = b && vm === 0 ? 1 : 0; this.shadow[k] = sh; this.other[k] = so; this.lit[k] = v;
       const o = k * 4; D[o] = sh ? 255 : so ? 70 : 0; D[o + 1] = Math.min(255, v * 255) | 0; D[o + 2] = this.water[k] * 255; D[o + 3] = Math.max(0, Math.min(255, (this.surf[k] + 2) / 8 * 255 + .5)) | 0;   // A = ground height, -2..6 m
     }
     this.tex.needsUpdate = true; return true;

@@ -62,8 +62,8 @@ h1 span{color:var(--rose)}
 .btn:focus-visible,#mute:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1a0e14}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:18px;color:#d8c49a;z-index:20;background:var(--night)}
-@media (max-width:640px){#pausebtn{right:48px}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:14px}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
-body.touch #toast{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}
+@media (max-width:640px){#jbtn{right:86px}#pausebtn{right:48px}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:14px}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
+body.touch #toast{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}body.touch.hasdim #toast{bottom:calc(186px + env(safe-area-inset-bottom))}
 body.touch .kb .k1,body:not(.touch) .kb .k2{display:none}
 body.title-on .hud,body.title-on #keys,body.title-on #pad,body.title-on #pausebtn,body.end-on #pausebtn,body.end-on .hud,body.end-on #pad{display:none}
 #pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:52px;z-index:6;width:40px;height:40px;border:0;background:transparent;color:var(--paper);font:inherit;font-weight:700;font-size:16px;cursor:pointer;opacity:.8}
@@ -86,11 +86,18 @@ h2{font-size:34px;margin:0 0 14px;color:var(--paper)}
 #stats{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;color:#d8c49a;font-size:15px}
 #stats b{display:block;font-size:24px;color:var(--paper)}
 #glassbtn{position:fixed;z-index:6;right:calc(28px + env(safe-area-inset-right));bottom:calc(140px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:14px;border:3px solid #1a0e14;font:inherit;font-size:15px;line-height:1.05;font-weight:700;color:var(--ink);background:linear-gradient(135deg,#ffb060 0 50%,#ff6aa8 50%);box-shadow:0 4px 0 #0c0509;display:none;touch-action:none;pointer-events:auto}
-#glassbtn.rose{background:linear-gradient(135deg,#ff6aa8 0 50%,#ffb060 50%)}
+#glassbtn.rose{background:linear-gradient(135deg,#ff6aa8 0 50%,#ffb060 50%)}body.hassea #glassbtn{background:conic-gradient(#ffb060 0 33%,#ff6aa8 0 66%,#58c8f0 0)}body.hassea #glassbtn.rose{background:conic-gradient(#ff6aa8 0 33%,#58c8f0 0 66%,#ffb060 0)}body.hassea #glassbtn.sea{background:conic-gradient(#58c8f0 0 33%,#ffb060 0 66%,#ff6aa8 0)}
 body.touch.hasrose #glassbtn{display:grid;place-content:center;justify-items:center}#glassbtn small{display:block;font-size:11px;font-weight:600;opacity:.85}#glassbtn.down{transform:translateY(3px)}
+#dimbtn{position:fixed;z-index:6;right:calc(120px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:3px solid #1a0e14;font:inherit;font-size:14px;font-weight:700;color:var(--paper);background:#3a2a24;box-shadow:0 4px 0 #0c0509;display:none;place-items:center;touch-action:none;pointer-events:auto}
+body.touch.hasdim #dimbtn{display:grid}body.dimmed #dimbtn{background:var(--paper);color:var(--ink)}#dimbtn.down{transform:translateY(3px)}
+#jbtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:94px;z-index:6;width:40px;height:40px;border:0;background:transparent;color:var(--paper);font-size:22px;cursor:pointer;opacity:.85}
+body.title-on #jbtn,body.end-on #jbtn,body.cine #jbtn{display:none}
+.jr{max-height:86vh;overflow:auto}#jtabs{gap:6px;justify-content:flex-start;margin:4px 0 10px}#jtabs button{font:inherit;font-size:15px;padding:6px 12px;min-height:40px;border:2px solid #3a2016;border-radius:4px;background:#fff3d6;color:var(--ink);cursor:pointer}#jtabs button.on{background:#3a2016;color:#f0d9a8}
+#jbody{display:grid;gap:6px}.je{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:7px 10px;border:2px solid #c9a774;border-radius:4px;background:#fff6e0;font-size:16px;text-align:left}.je small{display:block;color:#6a4a3a;font-size:14px}.je.no{opacity:.5}.je button{font:inherit;border:0;background:none;color:#7a2a40;font-weight:700;cursor:pointer;min-height:40px}
+body.dimmed #oil i{filter:brightness(.45)}
 #lens{font-size:13px;font-weight:700;padding:1px 7px;border-radius:3px;background:#ffb060;color:var(--ink);display:none}
-#lens.rose{background:#ff6aa8}body.hasrose #lens{display:inline-block}
-body.under.rose{--paper:#f6b4ca}
+#lens.rose{background:#ff6aa8}#lens.sea{background:#58c8f0}body.hasrose #lens{display:inline-block}
+body.under.rose{--paper:#f6b4ca}body.under.sea{--paper:#cfe4e8}
 #story,#shop{background:#07050c99;align-items:end;padding-bottom:max(28px,env(safe-area-inset-bottom))}
 .card>.parch{text-align:left}.parch{max-width:min(560px,94vw);padding:18px 22px 16px;background:linear-gradient(#f0d9a8,#e2c389);color:var(--ink);border:3px solid #3a2016;border-radius:4px;box-shadow:0 6px 0 #1a0e14,0 0 40px #000c;position:relative}
 .parch b.who{display:block;font-size:15px;color:#7a2a40;margin-bottom:6px;letter-spacing:.03em}
@@ -114,7 +121,7 @@ body.under.rose{--paper:#f6b4ca}
 <body class="title-on">
 <div id="load">Lighting the lamps…</div>
 <canvas id="c"></canvas>
-<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="lens">Amber glass</span><span id="sneak"></span><span id="glass"></span></div>
+<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="lens">Amber</span><span id="sneak"></span><span id="glass"></span></div>
 <div class="hud" id="banner"></div>
 <div class="hud" id="cap"></div>
 <div class="hud" id="goal">Light the great lamp across the canal</div>
@@ -125,7 +132,9 @@ body.under.rose{--paper:#f6b4ca}
 <div id="pad"><div id="stick"><div id="knob"></div></div>
   <button id="sink" aria-label="Sink or rise"><b>Sink</b></button>
   <button id="act" aria-label="Act"><b>Act</b></button>
-  <button id="glassbtn" aria-label="Change lantern glass"><b>Glass</b><small>amber</small></button></div>
+  <button id="glassbtn" aria-label="Change lantern glass"><b>Glass</b><small>amber</small></button>
+  <button id="dimbtn" aria-label="Hood or unhood the lantern"><b>Dim</b></button></div>
+<button id="jbtn" aria-label="Wick's journal">❦</button>
 <div id="keys">Move <kbd>WASD</kbd> · Act <kbd>E</kbd> · Sink / Rise <kbd>Q</kbd><span id="gkey" hidden> · Glass <kbd>G</kbd></span></div>
 <div class="card" id="title"><div>
   <h1>Under<span>shade</span></h1>
@@ -136,18 +145,19 @@ body.under.rose{--paper:#f6b4ca}
 <div class="card" id="pausecard"><div>
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
-  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="install" hidden>Install on this device</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button><button class="btn alt" id="gentle">Gentle mode: off</button></div>
+  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="jmenu">Journal</button><button class="btn alt" id="ch2menu" hidden>Chapter two: the harbour</button><button class="btn alt" id="install" hidden>Install on this device</button><button class="btn alt" id="quality">Picture: sharper</button><button class="btn alt" id="sound">Sound: on</button><button class="btn alt" id="buzz">Vibration: on</button><button class="btn alt" id="gentle">Gentle mode: off</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="story"><div class="parch"><b class="who" id="storywho"></b><div id="storytxt"></div><button class="btn" id="storyok">Go on</button></div></div>
 <div class="card" id="shop"><div class="parch"><b class="who">Mags, glazier</b><p id="shoptxt">Shade-glass from the underside. Bring me two pieces and I'll grind them into your lantern.</p>
   <div class="ups" id="ups"></div><button class="btn alt" id="shopok">Done</button></div></div>
+<div class="card" id="journal"><div class="parch jr"><b class="who">Wick's journal</b><div id="jtabs" class="row"></div><div id="jbody"></div><button class="btn" id="jok">Close</button></div></div>
 <div class="card" id="mapcard"><div class="mapwrap"><h2>The town</h2><canvas id="map"></canvas><div id="mapinfo"></div><button class="btn" id="mapok">Back</button></div></div>
 <div class="card" id="end"><div>
   <h1>The Bell<br><span>speaks</span></h1>
   <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
   <div id="stats"></div><div id="medals"></div>
-  <div class="row"><button class="btn" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
+  <div class="row"><button class="btn" id="ch2btn">Chapter two: the harbour</button><button class="btn alt" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script>

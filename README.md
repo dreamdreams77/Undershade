@@ -13,7 +13,9 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 | Move | WASD / arrows | Drag on the left side |
 | Act (light, take, hang, lower) | E / Space | ACT |
 | Sink / rise | Q | SINK / RISE |
-| Change lantern glass (once you have rose glass) | G | GLASS |
+| Change lantern glass (once you have rose or sea-blue glass) | G | GLASS |
+| Hood the lantern (once past the first gate) | C / H | DIM |
+| Wick's journal | J | ❦ button |
 | Pause (map, gentle mode, vibration) | Esc / P | II button |
 
 ## How it's built
@@ -30,3 +32,19 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 - `tools/wick.py`, `tools/snuffer.py`, `tools/townsfolk.py`: the sprite sheets, drawn with EmberCrown's Ember art toolkit (`python3 tools/wick.py <EmberCrown>/tools/ember_art .`).
 
 Credits and licences are in `LICENSES.txt`.
+
+## Caught up with Undershade II
+
+This pixel version now has the same content as Undershade II (its own repo), drawn in its own pixel style.
+
+- **Two more townsfolk with side errands:** Pip, Hobb's apprentice at the end of Lampwick Quay (find his tinderbox past the locked wall and take it to Hobb), and Bram the barge hand on the market quay (find his brass whistle in Ostrel's garden). Each gives a piece of shade-glass for Mags and a full lantern. Bram, Pip and Nell are pixel sprites in `folk.png`, drawn by `tools/townsfolk.py`.
+- **Story scenes:** the opening shows the town lit, then going dark lamp by lamp from the bell tower westward; the ending rings the bell six times while the camera pulls back across the relit town.
+- **A fuller score** (`js/audio.js`): an eight-bar progression whose layers (pad, bass, music box, strings, celesta and brushes, horn) come in as more lamps are lit.
+- **Wick's journal** (J, the ❦ button, or the pause menu): notes found, townsfolk met, errands, shade-glass and lamps.
+- **Moth swarms** gather in the plaza, the garden and the Low Ward. They chase a bright lantern and smother it; hood the lantern (C, or the Dim button) and they lose interest. A hooded lantern is harder for snuffers to see, but can't light lamps.
+- **Passing rain** after the first gate: now and then a shower rolls in, the fog thickens and up to three exposed lamps near Wick gutter out. Covered lamps stay lit. Gentle mode never puts lamps out.
+
+- **Chapter two: the harbour.** After the Bell speaks, the end card offers *Chapter two: the harbour* (also in the pause menu if you kept walking). The lamp barge drops Wick on the harbour wharf past the bell tower, where the lighthouse on its rock has been dark since the frost and a ship waits out at sea.
+- **Nell**, the lighthouse keeper's daughter, gives Wick **sea-blue glass**. The glass button now goes through amber, rose and sea-blue. In the underside, changing glass only works where another colour's shadow is under Wick's feet.
+- **The three-colour crossing:** light the pier lamp (the crates' amber shadow) and the rose lamp by the net racks (the first mooring post's rose shadow). The old customs lamp across the water still burns sea-blue (the second post's shadow). From the pier end, sink into amber, change to rose where they cross, then to sea-blue, and rise on the lighthouse rock. Light the lighthouse to finish the chapter.
+- A harbour Snuffer walks the wharf, moths gather by the net racks, and the rain still comes. The shadow puzzle's shapes live in `js/harbour-data.js`; the crossing was checked by a search over the shadow grid that only succeeds with all three glasses.

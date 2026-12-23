@@ -108,7 +108,7 @@ export function rain(n, box, o = {}) {
   const L = new THREE.LineSegments(g, m); L.frustumCulled = false;
   const R = mulberry(o.seed ?? 9), seeds = [...Array(n)].map(() => [R(), R(), R(), .7 + R() * .6]);
   L.userData.update = (t, wind = [-6, 0]) => {
-    const [x0, y0, z0, x1, y1, z1] = box, H = y1 - y0, sp = o.speed ?? 22, len = o.len ?? .9;
+    const [x0, y0, z0, x1, y1, z1] = L.userData.box || box, H = y1 - y0, sp = o.speed ?? 22, len = o.len ?? .9;
     for (let i = 0; i < n; i++) { const s = seeds[i], ph = ((s[1] * H - t * sp * s[3]) % H + H) % H, y = y0 + ph, dt = (H - ph) / (sp * s[3]);
       const x = x0 + ((s[0] * (x1 - x0) + wind[0] * dt) % (x1 - x0) + (x1 - x0)) % (x1 - x0), z = z0 + s[2] * (z1 - z0) + wind[1] * dt * 0;
       const vx = wind[0] / sp * len, vy = -len; pos.set([x, y, z, x - vx, y - vy, z], i * 6); }
