@@ -2,7 +2,8 @@
 // with every box that should cast a lamp shadow also registered in the shadow grid, so the drawn shadows and the
 // walkable underside come from the same shapes.
 import * as THREE from 'three';
-import { PX, PPM, ramp, hex, h2, fbm, texOf, cobbles, rock, woodPlanks, plaster, shingles, glow, blob, mulberry, radialTex } from './px.js';
+import { PX, PPM, ramp, hex, h2, fbm, texOf, glow, blob, mulberry, radialTex } from './px.js';
+import { cobbles, rock, woodPlanks, plaster, shingles } from './hd.js';
 import { mats, mat, mesh, box, house, crate, barrel, fire, windowQuad, worldUV } from './kit.js';
 import { sky, stars, particles, flick, shaft } from './fx.js';
 import { ShadeGrid } from './shade.js';
@@ -18,17 +19,18 @@ function wet(m, seed) {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const p = fbm(x * .018, y * .018, seed, 4), j = fbm(x * .2, y * .2, seed + 3, 2);
-    let r = .9 - j * .15; if (p > .6) r = .5 + (1 - Math.min(1, (p - .6) * 9)) * .3; if (h2(x, y, seed) > .985) r = .3;
+    // version two: soft-edged puddles, and the whole street a little damp so lamplight glints off every stone
+    let r = .62 - j * .18; const pk = Math.min(1, Math.max(0, (p - .56) * 9)); r = r * (1 - pk) + .3 * pk;
     const k = (y * N + x) * 4, v = Math.round(r * 255); d.data[k] = v; d.data[k + 1] = v; d.data[k + 2] = v; d.data[k + 3] = 255;
   }
-  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.25, .25); t.magFilter = THREE.NearestFilter;
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.25, .25);
   m.roughnessMap = t; m.roughness = 1; m.metalness = 0; m.envMapIntensity = 1;
 }
 const plankM = () => mat(woodPlanks(48, 48, { pw: 4, len: 48, seed: 17, cols: ['#1a100c', '#2c1c12', '#43291a', '#5c3a24', '#734a2e'] }));
 export function buildWorld(Q) {
   const scene = new THREE.Scene(), MM = mats();
-  const FOG = new THREE.Color('#141a2c');
-  scene.fog = new THREE.FogExp2(FOG, .028);
+  const FOG = new THREE.Color('#1f2a40');   // version two: a lighter blue mist, as in the references
+  scene.fog = new THREE.FogExp2(FOG, .024);
   const grid = new ShadeGrid({ x0: -16, x1: 31, z0: -14, z1: 12, ppm: 12,
     surfaceAt: (x, z) => isWater(x, z) ? WATER_Y : 0,
     waterAt: isWater });
@@ -37,16 +39,16 @@ export function buildWorld(Q) {
   const occ = (b, o) => grid.addBox(b, o);
 
   // —— Sky, moon, stars ——
-  const SK = sky({ moonDir: new THREE.Vector3(-.35, .42, -1), top: '#04060f', mid: '#0d1630', hor: '#26304a', moonCol: '#cfdcff', moonI: .9 });
+  const SK = sky({ moonDir: new THREE.Vector3(-.35, .42, -1), top: '#060a18', mid: '#16223e', hor: '#3a4866', moonCol: '#cfdcff', moonI: .9 });
   scene.add(SK.mesh); const ST = stars(700, 7, { px: Q.mobile ? 2 : 3 }); scene.add(ST);
   W.sky = SK; W.stars = ST; W.under.hide.push(SK.mesh, ST);
 
   // —— Light: one cold moon, a dim blue sky fill, and a faint warm fill from the front so sprites never go black ——
-  const moon = new THREE.DirectionalLight('#8aa2dc', 1.5); moon.position.set(-14, 26, -18); moon.target.position.set(0, 0, 0);
+  const moon = new THREE.DirectionalLight('#a2b6e4', 2.1); moon.position.set(-14, 26, -18); moon.target.position.set(0, 0, 0);
   moon.castShadow = true; const ms = Q.mobile ? 1024 : 2048; moon.shadow.mapSize.set(ms, ms);
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 }); moon.shadow.bias = -.0008; moon.shadow.normalBias = .03;
   scene.add(moon, moon.target); W.moon = moon;
-  const hemi = new THREE.HemisphereLight('#4a5c94', '#2a1a1c', 1.1); scene.add(hemi); W.hemi = hemi;
+  const hemi = new THREE.HemisphereLight('#6a80b0', '#3a2a24', 1.65); scene.add(hemi); W.hemi = hemi;
 
   // —— Quays and canal ——
   const cob = mat(cobbles(96, 96, { seed: 4, cols: ['#1b1820', '#302b34', '#47404a', '#5f5660', '#7a6f74'] }));
@@ -80,7 +82,7 @@ export function buildWorld(Q) {
   // water: pixel ripples, lamplight read from the shadow grid, so shadows on the water are exactly the walkable ones
   const wu = Object.assign(grid.uniforms, {
     t: { value: 0 }, deep: { value: new THREE.Color('#060a16') }, shallow: { value: new THREE.Color('#0f1a30') }, crest: { value: new THREE.Color('#3b5578') },
-    lampCol: { value: new THREE.Color('#ff9a40') }, fogColor: { value: FOG }, fogDensity: { value: .028 }, camPos: { value: new THREE.Vector3() }, moonDir: { value: new THREE.Vector3(-.35, .42, -1).normalize() },
+    lampCol: { value: new THREE.Color('#ff9a40') }, fogColor: { value: FOG }, fogDensity: { value: .024 }, camPos: { value: new THREE.Vector3() }, moonDir: { value: new THREE.Vector3(-.35, .42, -1).normalize() },
     lp: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4()) }, gain: { value: 1 },
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(80, 4.2).rotateX(-Math.PI / 2).translate(0, WATER_Y, 0), new THREE.ShaderMaterial({
@@ -91,19 +93,21 @@ export function buildWorld(Q) {
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       float bayer(vec2 p){ int x = int(mod(p.x, 4.)), y = int(mod(p.y, 4.)); float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (B[y*4+x] + .5) / 16.; }
       void main(){
-        vec2 G = floor(vW.xz * 12.), P = G / 12.;
+        vec2 P = vW.xz, G = floor(vW.xz * 48.);   // version two: smooth water, fine glints
         float w = n(P * vec2(.6, 2.2) + vec2(t * .22, t * .05)) * .6 + n(P * vec2(1.3, 3.4) - vec2(t * .15, -t * .08) + 13.) * .4;
         float edge = vW.z < -2. ? .6 : smoothstep(1.2, 2., abs(vW.z));
         vec3 col = mix(shallow, deep, .35 + .4 * edge);
-        float band = step(.62 + .06 * (bayer(G) - .5), w); col = mix(col, crest, band * .28);
-        vec4 g = texture2D(uGrid, (P + .5/12. - uGMin) / uGSize);
+        float band = smoothstep(.56, .72, w); col = mix(col, crest, band * .3);
+        vec2 gq = P * 12. - .5, gi = floor(gq), gf = fract(gq); gf = gf * gf * (3. - 2. * gf);   // version two: lamplight on the water read smoothly across grid cells
+        vec4 g = mix(mix(texture2D(uGrid, ((gi + vec2(.5, .5)) / 12. - uGMin) / uGSize), texture2D(uGrid, ((gi + vec2(1.5, .5)) / 12. - uGMin) / uGSize), gf.x),
+                     mix(texture2D(uGrid, ((gi + vec2(.5, 1.5)) / 12. - uGMin) / uGSize), texture2D(uGrid, ((gi + vec2(1.5, 1.5)) / 12. - uGMin) / uGSize), gf.x), gf.y);
         float lit = g.g;  // lamplight reaching the water, 0 inside lamp shadows
-        col += lampCol * pow(lit, 2.2) * (.5 + .5 * step(.45, w + (bayer(G) - .5) * .35)) * .45 * gain;
+        col += lampCol * pow(lit, 2.2) * (.55 + .45 * smoothstep(.35, .6, w)) * .45 * gain;
         // reflected streaks of each lamp toward the camera, broken by ripples (only from lamps that are lit)
         for (int i = 0; i < 8; i++) { if (lp[i].w <= 0.) continue;
           vec2 L = lp[i].xz, C = camPos.xz; vec2 dir = normalize(C - L); vec2 d = vW.xz - L; float along = dot(d, dir); float perp = abs(d.x * dir.y - d.y * dir.x);
           float s = exp(-perp * perp / .22) * smoothstep(-1.5, .5, along) * exp(-max(along, 0.) / 6.);
-          float br = step(.5 - .15 * sin(t * 2. + G.y * .7), fract(w * 5. + G.y * .13 + t * .6));
+          float br = smoothstep(.35, .65, fract(w * 5. + P.y * 1.1 + t * .6)) * (.6 + .4 * sin(P.y * 9. + t * 2.));
           col += lampCol * s * br * lp[i].w * .9 * gain; }
         float sp = step(.988, h(G + floor(t * 5.))) * step(.55, w) * (1. - lit);
         col += crest * sp * 1.4;
@@ -157,14 +161,19 @@ export function buildWorld(Q) {
   const LCOL = { amber: { light: '#ffa04a', glass: '#ffb060', halo: '#ffab55', beam: '#ffb466', flame: [1, 1, 1] }, rose: { light: '#ff5296', glass: '#ff6aa8', halo: '#ff78b0', beam: '#ff8ab8', flame: [1.1, .55, .9] } };
   W.LCOL = LCOL;
   function lantern(scale = 1, col = 'amber') { const C = LCOL[col];
+    // version two: a tapered six-sided street lantern with a pointed cap and finial, as on the props sheet
     const g = new THREE.Group(), s = scale;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(.2 * s, .18 * s, 4).rotateY(Math.PI / 4), blackIron); cap.position.y = .26 * s; g.add(cap);
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(.26 * s, .04 * s, .26 * s), blackIron); ring.position.y = .16 * s; g.add(ring);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(.24 * s, .05 * s, .24 * s), blackIron); base.position.y = -.14 * s; g.add(base);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(.2 * s, .28 * s, .2 * s), glassM(C.glass)); g.add(gl);
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.025 * s, .3 * s, .025 * s), blackIron); p.position.set(x * .105 * s, 0, z * .105 * s); g.add(p); }
-    const f = fire(.32 * s, { seed: Math.random() * 10, i: 3.5 }); f.position.y = -.12 * s; f.userData.flameish = true; f.material.color.multiply(new THREE.Color(...C.flame)); g.add(f);
-    const halo = glow(C.halo, 2.6 * s, 1); g.add(halo);
+    const capM = new THREE.Mesh(new THREE.ConeGeometry(.19 * s, .17 * s, 6), blackIron); capM.position.y = .245 * s; g.add(capM);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.16 * s, .16 * s, .035 * s, 6), blackIron); ring.position.y = .16 * s; g.add(ring);
+    const fin = new THREE.Mesh(new THREE.SphereGeometry(.03 * s, 8, 6), blackIron); fin.position.y = .35 * s; g.add(fin);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(.015 * s, .06 * s, 6), blackIron); tip.position.y = .39 * s; g.add(tip);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.09 * s, .05 * s, .07 * s, 6), blackIron); base.position.y = -.15 * s; g.add(base);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(.025 * s, 8, 6), brass); drop.position.y = -.2 * s; g.add(drop);
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(.135 * s, .085 * s, .28 * s, 6), glassM(C.glass)); g.add(gl);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6, p = new THREE.Mesh(new THREE.BoxGeometry(.018 * s, .3 * s, .018 * s), blackIron);
+      p.position.set(Math.cos(a) * .112 * s, 0, Math.sin(a) * .112 * s); p.rotation.z = Math.cos(a) * -.18; p.rotation.x = Math.sin(a) * .18; g.add(p); }
+    const f = fire(.3 * s, { seed: Math.random() * 10, i: 3.5 }); f.position.y = -.13 * s; f.userData.flameish = true; f.material.color.multiply(new THREE.Color(...C.flame)); g.add(f);
+    const halo = glow(C.halo, 2.8 * s, 1); g.add(halo);
     g.traverse(m => { if (m.isMesh) { m.castShadow = false; } });
     g.userData = { glass: gl, flame: f, halo };
     return g;
@@ -175,7 +184,9 @@ export function buildWorld(Q) {
     if (o.kind === 'post' || o.kind === 'great') {
       const H = o.h;
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, H, 8).translate(0, H / 2, 0), blackIron); post.castShadow = true; L.group.add(post);
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .25, 8).translate(0, .12, 0), blackIron); foot.castShadow = true; L.group.add(foot);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(.11, .16, .32, 8).translate(0, .16, 0), blackIron); foot.castShadow = true; L.group.add(foot);
+      { const sb = mesh(new THREE.BoxGeometry(.42, .16, .42).translate(0, .08, 0), MM.stone, { cast: false }); L.group.add(sb);   // version two: a mossy stone footing and collars
+        for (const y of [.42, H * .62, H - .18]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .04, 8), blackIron); c.position.y = y; L.group.add(c); } }
       const arm = new THREE.Mesh(new THREE.BoxGeometry(o.arm, .05, .05).translate(o.arm / 2, 0, 0), blackIron); arm.position.y = H - .05; L.group.add(arm);
       if (o.kind === 'great') { for (const k of [-1, 1]) { const a2 = new THREE.Mesh(new THREE.BoxGeometry(.6, .05, .05).translate(.3, 0, 0), blackIron); a2.position.y = H - .05; a2.rotation.y = k * 2.2; L.group.add(a2); }
         const fin = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), brass); fin.position.y = H + .12; L.group.add(fin); }
@@ -301,10 +312,18 @@ export function buildWorld(Q) {
     add(g); occ([x - .25, WATER_Y, z - .22, x + .25, 1.1, z + .25]); }
   // the bell tower: open belfry, a bronze bell, and the Bell Lamp at its foot
   { const tw = new THREE.Group(), x = 27.9, z = -6.4, wv = 1.9;
-    tw.add(box(wv, 7.2, wv, MM.wall2)); tw.position.set(x, 0, z);
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = box(.28, 2.0, .28, MM.wall2); c.position.set(a * (wv / 2 - .14), 7.2, b * (wv / 2 - .14)); tw.add(c); }
-    const cap = box(wv + .3, .3, wv + .3, MM.beam); cap.position.y = 9.2; tw.add(cap);
-    const r = new THREE.Mesh(new THREE.ConeGeometry(wv * .9, 2.4, 4).rotateY(Math.PI / 4), MM.roof3); r.position.y = 10.7; r.castShadow = true; tw.add(r);
+    tw.add(box(wv, 7.2, wv, MM.stone)); tw.position.set(x, 0, z);   // version two: dressed stone, string courses, a copper dome
+    for (const y of [2.4, 4.8, 7.1]) { const sc = box(wv + .14, .14, wv + .14, MM.stone); sc.position.y = y; tw.add(sc); }
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = box(.28, 2.0, .28, MM.stone); c.position.set(a * (wv / 2 - .14), 7.2, b * (wv / 2 - .14)); tw.add(c); }
+    const cap = box(wv + .3, .3, wv + .3, MM.stone); cap.position.y = 9.2; tw.add(cap);
+    const copper = new THREE.MeshStandardMaterial({ color: '#4f8a78', roughness: .55, metalness: .35 }), verd = new THREE.MeshStandardMaterial({ color: '#3a6a5c', roughness: .7, metalness: .2 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(wv * .62, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1), copper); dome.position.y = 9.5; dome.castShadow = true; tw.add(dome);
+    for (let i = 0; i < 8; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(wv * .62, .025, 4, 16, Math.PI / 2).scale(1, 1.15, 1), verd); rib.rotation.y = i * Math.PI / 4; rib.rotation.z = 0; rib.position.y = 9.5; rib.rotateY(0); tw.add(rib); }
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .45, 10), copper); drum.position.y = 10.85; tw.add(drum);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), copper); ball.position.y = 11.15; tw.add(ball);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(.015, .02, .8, 6), blackIron); spire.position.y = 11.6; tw.add(spire);
+    const vane = new THREE.Mesh(new THREE.BoxGeometry(.5, .025, .025), blackIron); vane.position.y = 11.75; tw.add(vane);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const pin = new THREE.Mesh(new THREE.ConeGeometry(.07, .4, 6), copper); pin.position.set(a * (wv / 2 + .05), 9.55, b * (wv / 2 + .05)); tw.add(pin); }
     const bronze = new THREE.MeshStandardMaterial({ color: '#8a6a30', roughness: .35, metalness: .85, emissive: '#ffb050', emissiveIntensity: 0 });
     const pts = [[0, 0], [.55, 0], [.52, .1], [.42, .35], [.34, .8], [.3, 1.0], [.12, 1.1], [0, 1.12]].map(([a, b]) => new THREE.Vector2(a, b));
     const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), bronze); const piv = new THREE.Group(); piv.position.y = 8.85; bell.position.y = -1.1; piv.add(bell); tw.add(piv);
@@ -488,7 +507,7 @@ export function buildWorld(Q) {
     fragmentShader: `varying vec3 vW; uniform float t, k; uniform vec3 col;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      void main(){ vec2 p = floor(vW.xz * 6.) / 6.; float a = n(p * .35 + vec2(t * .05, t * .02)) * .6 + n(p * .9 - vec2(t * .08, 0.)) * .4;
+      void main(){ vec2 p = vW.xz; float a = n(p * .35 + vec2(t * .05, t * .02)) * .6 + n(p * .9 - vec2(t * .08, 0.)) * .4;
         a = smoothstep(.45, .9, a) * k * (1. - smoothstep(14., 24., abs(vW.x - 8.))); gl_FragColor = vec4(col * a, a); }` });
   for (const [y, s] of [[.25, 1], [.9, 1.3]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 24).rotateX(-Math.PI / 2), mistM); m.position.set(8, y, -1); m.renderOrder = 5; scene.add(m); W.under.hide.push(m); }
   W.mistU = mistU;
@@ -515,7 +534,7 @@ export function buildWorld(Q) {
     W.pool.forEach((PL, i) => { const L = lit[i];
       if (!L) { PL.intensity = 0; if (PL.userData.L) { PL.userData.L = null; if (PL.castShadow) PL.shadow.needsUpdate = true; } return; }
       const changed = PL.userData.L !== L || PL.position.distanceToSquared(L.light.position) > 1e-6;
-      PL.userData.L = L; PL.position.copy(L.light.position); PL.color.copy(L.light.color); PL.intensity = L.light.intensity; PL.distance = L.LR;
+      PL.userData.L = L; PL.position.copy(L.light.position); PL.color.copy(L.light.color); PL.intensity = L.light.intensity * .8; PL.distance = L.LR;   // version two: a little softer, the figurines catch more light than flat sprites
       if (PL.castShadow) { const near = mv.some(m => Math.hypot(m.x - PL.position.x, m.z - PL.position.z) < L.R + 1);
         PL.shadow.needsUpdate = changed || (near && (!Q.mobile || (W.frame + i) % 2 === 0)); } });
     for (let i = 0; i < 6; i++) { const L = lit[i]; const p = L ? L.light.position : null; wu.lp.value[i].set(p ? p.x : 0, p ? p.y : 0, p ? p.z : 0, L ? L.fl : 0); }

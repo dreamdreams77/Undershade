@@ -47,18 +47,21 @@ export function makeFeel(W, Q) {
 }
 
 // shade-glass: slivers of light that only exist in the underside
-export function glassSprite() {
-  const P = new PX(9, 13), I = hex('#' + INK.getHexString()), Pp = hex('#' + PAPER.getHexString());
-  for (let y = 0; y < 13; y++) for (let x = 0; x < 9; x++) { const d = Math.abs(x - 4) / 4 + Math.abs(y - 6) / 6; if (d <= 1) P.set(x, y, d > .72 ? I : (x + y) % 3 === 0 ? I : Pp); }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texOf(P.done()), transparent: true, alphaTest: .5, fog: false })); s.scale.set(.42, .6, 1); return s;
+export function glassSprite() {   // version two: a faceted sliver drawn in the two inks
+  const W = 72, H = 104, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), ink = '#' + INK.getHexString(), pap = '#' + PAPER.getHexString();
+  const pts = [[36, 4], [62, 40], [44, 100], [14, 70], [8, 30]];
+  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = pap; g.fill(); g.lineWidth = 5; g.strokeStyle = ink; g.stroke();
+  g.lineWidth = 2.5; g.beginPath(); g.moveTo(36, 4); g.lineTo(34, 58); g.lineTo(62, 40); g.moveTo(34, 58); g.lineTo(44, 100); g.moveTo(34, 58); g.lineTo(8, 30); g.stroke();
+  g.lineWidth = 1.4; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(14 + k * 4, 40 + k * 6); g.lineTo(26 + k * 4, 36 + k * 6); g.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: .5, fog: false })); s.scale.set(.42, .6, 1); return s;
 }
-export function oilSprite() {
-  const P = new PX(8, 12);
-  const G = ['#6a3a10', '#b06a1c', '#f0a040', '#ffe0a0'];
-  for (let y = 0; y < 12; y++) for (let x = 0; x < 8; x++) {
-    if (y < 3) { if (x >= 3 && x <= 4) P.set(x, y, y === 0 ? '#3a2a22' : '#8a7a6a'); continue; }
-    const d = Math.abs(x - 3.5); if (d > 3.4) continue;
-    P.set(x, y, d > 2.9 || y === 11 ? '#2a1a10' : hex(G[Math.min(3, Math.max(0, Math.round(3 - d - (y - 4) * .15 + (x < 3 ? .6 : 0))))]));
-  }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texOf(P.done()), transparent: true, alphaTest: .5, color: new THREE.Color(1.6, 1.4, 1.2) })); s.scale.set(.34, .5, 1); return s;
+export function oilSprite() {   // version two: a little brass oil flask with a cork
+  const W = 64, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(8, 0, 56, 0); gr.addColorStop(0, '#5a3a14'); gr.addColorStop(.35, '#e0a448'); gr.addColorStop(.55, '#ffe2a0'); gr.addColorStop(1, '#6a4416');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(24, 30); g.lineTo(40, 30); g.bezierCurveTo(60, 44, 60, 86, 52, 92); g.lineTo(12, 92); g.bezierCurveTo(4, 86, 4, 44, 24, 30); g.fill();
+  g.fillStyle = '#8a6a30'; g.fillRect(24, 18, 16, 14); g.fillStyle = '#7a5434'; g.fillRect(25, 6, 14, 14); g.strokeStyle = '#2a1a10'; g.lineWidth = 3; g.strokeRect(24, 18, 16, 14);
+  g.beginPath(); g.moveTo(24, 30); g.lineTo(40, 30); g.bezierCurveTo(60, 44, 60, 86, 52, 92); g.lineTo(12, 92); g.bezierCurveTo(4, 86, 4, 44, 24, 30); g.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: .5, color: new THREE.Color(1.5, 1.35, 1.2) })); s.scale.set(.34, .5, 1); return s;
 }

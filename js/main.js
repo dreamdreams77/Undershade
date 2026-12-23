@@ -5,6 +5,8 @@ import { buildWorld, BOUNDS, WATER_Y, CUT } from './world.js';
 import { makeSnuffer, inCone, SEE_LIT } from './npc.js';
 import { Underside, INK, PAPER } from './under.js';
 import { makeWick } from './wick.js';
+import { folkFigure } from './figure.js';
+import { setK, hdStats } from './hd.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { makeFeel, glassSprite, oilSprite } from './feel.js';
@@ -12,6 +14,7 @@ import { makeFeel, glassSprite, oilSprite } from './feel.js';
 const QS = new URLSearchParams(location.search);
 const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || QS.has('mobile');
 const CFG = { mobile: MOBILE };
+setK(MOBILE ? 3 : 4);   // version two: phones generate their surface textures a little smaller, to load faster
 const $ = id => document.getElementById(id);
 const ui = { stickBase: $('stick'), stickKnob: $('knob'), btnAct: $('act'), btnSink: $('sink'), btnGlass: $('glassbtn'), lens: $('lens'), story: $('story'), shop: $('shop'), hint: $('hint'), goal: $('goal'), oil: $('oilfill'), oilBox: $('oil'), title: $('title'), end: $('end'), toast: $('toast'), load: $('load'), sneak: $('sneak'), glass: $('glass'), banner: $('banner'), cap: $('cap'), pause: $('pausecard'), stats: $('stats'), cont: $('continue') };
 document.body.classList.toggle('touch', MOBILE);
@@ -19,14 +22,14 @@ document.body.classList.toggle('touch', MOBILE);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', canvas: $('c') });
 renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.32;
 renderer.localClippingEnabled = true;
 const camera = new THREE.PerspectiveCamera(30, 1, .5, 240);
 
 const W = buildWorld(CFG), G = W.grid, LA = W.lamps.A, LB = W.lamps.B, LC = W.lamps.C, LG = W.lamps.G, LAMPS = Object.values(W.lamps);
 const { M1, R1, M2, R2, BL } = W.lamps;
 const loader = new THREE.TextureLoader();
-const [tex, em, stex, sem, ftex] = await Promise.all(['wick.png', 'wick_em.png', 'snuffer.png', 'snuffer_em.png', 'folk.png'].map(u => loader.loadAsync(u)));
+const tex = null, em = null, stex = null, sem = null;   // version two draws its characters as figurines, not sprite sheets
 const wick = makeWick(tex, em); W.scene.add(wick.root);
 const N = makeSnuffer(stex, sem, W.scene, { route: [[-4.7, -5.15], [4.05, -5.0]], snuffs: [W.lamps.C], waits: [2.6, .8], walk: (x, z) => G.isLand(x, z) && x < CUT[0] - .35 && z < -2.35 && z > -7.1 });
 const N2 = makeSnuffer(stex, sem, W.scene, { route: [[.2, 8.35], [11.8, 8.35]], snuffs: [W.lamps.B], waits: [2.2, 2.2], walk: (x, z) => G.isLand(x, z) && x > -.8 && z > 2.5 && z < 9.3 });
@@ -34,20 +37,19 @@ const N2 = makeSnuffer(stex, sem, W.scene, { route: [[.2, 8.35], [11.8, 8.35]], 
 const N3 = makeSnuffer(stex, sem, W.scene, { route: [[15.0, -4.7], [18.3, -3.85]], snuffs: [W.lamps.R1], waits: [3.2, 1.0], walk: (x, z) => G.isLand(x, z) && x > 14.6 && x < 21.0 && z < -2.35 && z > -7.1 });
 const NS = [N, N2, N3]; const MOVERS = [wick.root.position, N.root.position, N2.root.position, N3.root.position]; NS.forEach(n => W.under.hide.push(n.cone));
 // the two townsfolk still awake: Hobb the old lamplighter in Lamp Square, Mags the glazier behind her stall
-const FOLK = ['hobb', 'mags'].map((who, row) => { const t = ftex.clone(); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(.5, .5); t.offset.set(0, row ? 0 : .5); t.needsUpdate = true;
-  const SPX = 1 / 27, w = 48 * SPX, h = 56 * SPX, g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2 - 5 * SPX, 0);
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, emissive: new THREE.Color('#2a1a14'), emissiveIntensity: .6 })); m.rotation.x = -.38; m.scale.y = 1.08;
-  const at = who === 'hobb' ? W.hobbAt : W.magsAt; m.position.copy(at); W.scene.add(m);
-  return { who, m, t, pos: who === 'hobb' ? at : W.magsAt, blink: 2 + row * 1.3 }; });
+const FOLK = ['hobb', 'mags'].map((who, row) => { const fig = folkFigure(who), at = who === 'hobb' ? W.hobbAt : W.magsAt;
+  fig.root.position.copy(at); fig.R.yaw = who === 'hobb' ? .5 : -.35; fig.body.rotation.y = fig.R.yaw; W.scene.add(fig.root);
+  return { who, m: fig.root, fig, t: { offset: { x: 0 } }, pos: at, blink: 2 + row * 1.3 }; });
 const F = makeFeel(W, CFG); F.blob(wick.root, .42); NS.forEach(n => F.blob(n.root, .45));
 // pickups: shade-glass exists only in the underside; oil flasks refill the lantern
 const GLASS = [[.6, 3.3], [-13.1, 9.15], [3.2, .2], [4.3, -4.0], [9.7, -5.0], [12.9, -5.6], [22.3, -5.2], [24.5, -4.75], [18.2, 1.25], [19.6, 6.4]].map(([x, z], i) => { const s = glassSprite(); s.position.set(x, .45, z); W.scene.add(s); return { s, x, z, i, got: false }; });
 const OIL = [[-12.7, 4.6], [10.9, 6.3], [-4.4, -6.5], [16.0, 8.6]].map(([x, z]) => { const s = oilSprite(); s.position.set(x, .3, z); W.scene.add(s); return { s, x, z, got: false }; });
 if (QS.has("dbg")) window.__dbg = 1;
 // a ring of paper light at Wick's feet when the shadow under them will hold
-const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .44, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#efcf96', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .44, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#efe0bf', transparent: true, opacity: 0, depthWrite: false, fog: false }));
 ring.position.y = .03; ring.renderOrder = 6; wick.root.add(ring);
-const U = new Underside(W, new Set([wick.root, wick.sprite, ...wick.sprite.children, ...NS.flatMap(n => [n.root, n.sprite, n.bang]), ...GLASS.map(g => g.s), F.ring]));
+const KEEP = new Set([...GLASS.map(g => g.s), F.ring]); for (const r of [wick.root, ...NS.map(n => n.root)]) r.traverse(o => KEEP.add(o));
+const U = new Underside(W, KEEP);
 const input = new Input($('c'), ui), sfx = new Sfx();
 const posts = [...LAMPS.filter(L => L.kind !== 'portable').map(L => [L.group.position.x, L.group.position.z]), [-11.6, 3.4], ...W.hooks.map(h => [h.group.position.x, h.group.position.z])].map(([x, z]) => ({ x, z, r: .18 }));
 posts.push({ x: W.hobbAt.x, z: W.hobbAt.z, r: .3 }, { x: W.magsAt.x, z: W.magsAt.z, r: .3 });
@@ -157,9 +159,9 @@ function talk(f) {
     story('Mags, glazier', '<p>A lit lantern! I haven\'t seen one in a month. Here, take this: rose glass, my own work.</p><p>Rose lamps throw rose shadows, and those only hold you while your lantern wears rose glass. Amber shadows want amber glass. You can change it any time.</p><p>And if you find shade-glass down in the shadows, bring it to me. I can grind it into your lantern.</p>');
     cardNext = () => { S.rose = true; document.body.classList.add('hasrose'); $('gkey').hidden = false; sfx.play('glass'); progress();
       const key = MOBILE || input.touchUsed ? 'the <b>Glass</b> button' : '<b>G</b>';
-      story('Rose glass', `<svg viewBox="0 0 240 92" width="100%" style="max-height:120px;display:block;margin:0 0 8px" aria-hidden="true"><rect width="240" height="92" fill="#2b1622"/>
-        <polygon points="14,46 118,26 118,66" fill="#efcf96"/><polygon points="226,46 92,22 92,70" fill="#f6b4ca"/><polygon points="92,30 118,26 118,66 92,62" fill="#efcf96" opacity=".55"/>
-        <circle cx="105" cy="46" r="7" fill="#d8345f" stroke="#fff2d8" stroke-width="2"/><text x="40" y="86" fill="#efcf96" font-size="11" font-family="monospace">amber shadow</text><text x="160" y="86" fill="#f6b4ca" font-size="11" font-family="monospace">rose shadow</text></svg>
+      story('Rose glass', `<svg viewBox="0 0 240 92" width="100%" style="max-height:120px;display:block;margin:0 0 8px" aria-hidden="true"><rect width="240" height="92" fill="#2e1a2e"/>
+        <polygon points="14,46 118,26 118,66" fill="#efe0bf"/><polygon points="226,46 92,22 92,70" fill="#f4c2cf"/><polygon points="92,30 118,26 118,66 92,62" fill="#efe0bf" opacity=".55"/>
+        <circle cx="105" cy="46" r="7" fill="#d8345f" stroke="#fff2d8" stroke-width="2"/><text x="40" y="86" fill="#efe0bf" font-size="11" font-family="monospace">amber shadow</text><text x="160" y="86" fill="#f4c2cf" font-size="11" font-family="monospace">rose shadow</text></svg>
         <p>Your lantern holds one glass at a time, and only shadows of that colour hold you in the underside.</p><p>Where an amber shadow and a rose one overlap, press ${key} to change glass and step from one into the other. Down below, the other colour's shadow shows as a faint dotted pattern.</p>`); };
     return;
   }
@@ -178,7 +180,7 @@ function openGate() { S.gate = 1; S.gateT = 0; BOUNDS.x1 = 29.4; S.stage = Math.
   ui.goal.textContent = 'Find a way to the bell tower'; toast('The great lamp is lit. Somewhere east, a chain gives and a gate swings open.', 5); }
 function setGlass(c, quiet) {
   S.col = c; G.setGlass(c); G.update();
-  const rose = c === 'rose'; PAPER.set(rose ? '#f6b4ca' : '#efcf96'); post.fin.uniforms.paper.value.copy(PAPER); ring.material.color.copy(PAPER);
+  const rose = c === 'rose'; PAPER.set(rose ? '#f4c2cf' : '#efe0bf'); post.fin.uniforms.paperL.value.copy(PAPER); ring.material.color.copy(PAPER);
   wick.lamp.color.set(rose ? '#ff7ab0' : '#ffb466'); wick.mat.emissive.set(rose ? '#ffb0d0' : '#ffd9a0');
   document.body.classList.toggle('rose', rose); ui.lens.textContent = rose ? 'Rose glass' : 'Amber glass'; ui.lens.classList.toggle('rose', rose); ui.btnGlass.classList.toggle('rose', rose); ui.btnGlass.querySelector('small').textContent = rose ? 'rose' : 'amber';
   if (!quiet) sfx.play('swap');
@@ -318,9 +320,9 @@ function applyStage(st) {
   if (st >= 6) { M2.on = true; R2.on = true; wick.root.position.set(26.0, 0, -4.4); ui.goal.textContent = 'Light the Bell Lamp'; }
   LAMPS.forEach(L => L.sync()); S.stage = st; S.check.copy(wick.root.position); S.snap = 3;
 }
-const marker = (() => { const c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'); g.fillStyle = '#efcf96';
-  [[0, 9], [1, 7], [2, 5], [3, 3], [4, 1]].forEach(([y, w]) => g.fillRect((9 - w) / 2, y + 2, w, 1)); g.fillStyle = '#2b1622'; g.fillRect(4, 3, 1, 2);
-  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+const marker = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');   // version two: a smooth paper arrow
+  g.fillStyle = '#efe0bf'; g.strokeStyle = '#2e1a2e'; g.lineWidth = 5; g.beginPath(); g.moveTo(6, 12); g.lineTo(58, 12); g.lineTo(32, 56); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2e1a2e'; g.beginPath(); g.arc(32, 26, 5, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })); s.scale.set(.45, .45, 1); s.renderOrder = 50; s.visible = false; W.scene.add(s); return s; })();
 function nudgeTarget() {
   const p = wick.root.position, H2 = W.hooks[1];
@@ -454,7 +456,7 @@ function loop() {
 
   // camera: high and close, like looking down at a model on a table
   const a = camera.aspect, tn = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const wNeed = a < 1 ? 10 : 15.5, hNeed = 10.5;
+  const wNeed = a < 1 ? 8.6 : 13.4, hNeed = 9.2;   // version two: a little closer, to see the figurines
   camDist = Math.max(wNeed / (2 * tn * a), hNeed / (2 * tn));
   if (S.mode === 'title') { camExtra = 1.55; }
   else if (S.mode === 'intro') { }
@@ -466,6 +468,7 @@ function loop() {
   camT.lerp(goal, S.snap ? 1 : 1 - Math.exp(-dt * (S.mode === 'title' ? .6 : 3))); if (S.snap) { S.snap--; camExtra = S.mode === 'won' ? camExtra : 1; }
   const pitch = .86, d = camDist * camExtra;
   camera.position.set(camT.x, camT.y + Math.sin(pitch) * d, camT.z + Math.cos(pitch) * d); camera.lookAt(camT);
+  if (window.__cam) { const c = window.__cam; camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); }   // test hook
   if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); const k = S.shake * .35; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; }
   camera.far = d * 3 + 60; camera.updateProjectionMatrix();
 
@@ -477,6 +480,7 @@ function loop() {
     D.tiltC = THREE.MathUtils.clamp(v3.y * .5 + .5, .2, .8); D.tiltAmt = MOBILE ? 13 : 16; D.tiltW = a < 1 ? .07 : .1; D.tiltF = .32; D.maxCoc = MOBILE ? 14 : 20;
     D.focus = camera.position.distanceTo(p); D.aper = 2.2;
     if (S.mode === 'won') { D.focus = camera.position.distanceTo(camT); D.tiltC = .55; D.tiltW = .2; }
+    if (window.__cam) D.focus = camera.position.distanceTo(v3.set(window.__cam[3], window.__cam[4], window.__cam[5]));
   }
   post.bloom.strength = .55; post.bloom.radius = .65; post.bloom.threshold = .82;
   const g = post.grade.uniforms; g.amt.value = U.on ? .0 : .58; g.warm.value = .08; g.contrast.value = U.on ? 0 : .2; g.sat.value = U.on ? 1 : 1.06;
@@ -489,7 +493,7 @@ function loop() {
   { const B = W.barge, bx = B.hold ?? 17.25 + 1.75 * Math.sin(t * Math.PI * 2 / 26); B.set(bx, t); B.L.group.updateMatrixWorld(true); B.L.light.position.copy(B.L.flamePos());
     B.gridT -= dt; if (B.gridT <= 0) { B.gridT = MOBILE ? .25 : .18; G.setLamp(B.L.gl, B.L.on, B.L.flamePos()); } }
   if (S.gate && S.gateT < 9) { S.gateT += dt; W.openGate(THREE.MathUtils.smootherstep(S.gateT, 0, 2.2)); }
-  FOLK.forEach(f => { f.blink -= dt; const b = f.blink < .13; if (f.blink < 0) f.blink = 2.4 + Math.random() * 3; const o = b ? .5 : 0; if (f.t.offset.x !== o) f.t.offset.x = o; });
+  FOLK.forEach(f => { const dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz); let look = 0; if (d < 4) { let a = Math.atan2(dx, dz) - f.fig.R.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); look = Math.max(-1, Math.min(1, a)); } f.fig.idle(dt, look); });
 
   W.update(t, camera); U.update(t); sfx.tick();
   if ((frame & 3) === 0) sfx.lamps(LAMPS.filter(L => L.on && !L.carried).map(L => ({ x: L.light.position.x, z: L.light.position.z, k: L.fl || 1 })), p);
@@ -556,11 +560,11 @@ function drawMap() {
   g.putImageData(im, 0, 0); const P = (x, z) => [(x - X0) * PPM, (z - Z0) * PPM];
   for (const L of LAMPS) { const [x, y] = P(L.group.position.x, L.group.position.z); if (!S.gate && x > (13.9 - X0) * PPM) continue; const c = L.col === 'rose' ? '#ff6aa8' : '#ffb060';
     if (L.on) { const gr = g.createRadialGradient(x, y, 0, x, y, 34); gr.addColorStop(0, c + 'aa'); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); }
-    g.fillStyle = L.on ? c : '#2b1622'; g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = L.on ? c : '#2e1a2e'; g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); }
   if (S.ups.keen) GLASS.forEach(gl => { if (gl.got || (!S.gate && gl.x > 13.9)) return; const [x, y] = P(gl.x, gl.z); g.fillStyle = '#bfe8ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y + 8); g.lineTo(x - 6, y); g.closePath(); g.fill(); });
-  for (const n of W.notes) if (S.notes[n.id]) { const [x, y] = P(n.pos.x, n.pos.z); g.fillStyle = '#efcf96'; g.fillRect(x - 5, y - 6, 10, 12); }
+  for (const n of W.notes) if (S.notes[n.id]) { const [x, y] = P(n.pos.x, n.pos.z); g.fillStyle = '#efe0bf'; g.fillRect(x - 5, y - 6, 10, 12); }
   const [wx, wy] = P(wick.root.position.x, wick.root.position.z); g.fillStyle = '#d8345f'; g.strokeStyle = '#fff2d8'; g.lineWidth = 3; g.beginPath(); g.moveTo(wx, wy - 12); g.lineTo(wx + 9, wy + 8); g.lineTo(wx - 9, wy + 8); g.closePath(); g.fill(); g.stroke();
-  g.font = '600 22px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.fillStyle = '#f3dfb4'; g.shadowColor = '#000'; g.shadowBlur = 6;
+  g.font = '22px "IM Fell English SC", Georgia, serif'; g.textAlign = 'center'; g.fillStyle = '#f3dfb4'; g.shadowColor = '#000'; g.shadowBlur = 6;
   for (const [t, x, z] of [['Lampwick Quay', -7.5, 8.6], ['The Old Bridge', 5, 8.6], ['North Quay', -4, -6.4], ['Lamp Square', 11.5, -6.6], ['Bellmarket', 17.6, -6.4], ['Plaza', 22.9, -6.4], ['Court', 27.6, -2.6], ['Garden', 18.2, 8.9]]) {
     if (!S.gate && x > 13.9) continue; const [px, py] = P(x, z); g.fillText(t, px, py); }
   g.shadowBlur = 0;
@@ -579,5 +583,5 @@ ui.load.remove(); ui.title.classList.add('on');
 requestAnimationFrame(loop);
 
 // test hooks (used to check the build)
-window.__U = { S, W, N3, FOLK, drawMap, talk, shop, swapGlass, setGlass, closeCard, openGate, dash, BOUNDS,  wick, N, N2, LC, GLASS, OIL, F, applyStage, store, G, U, input, setUnder, doAct, startSink, startRise, reset, camera, renderer, post, go(x, z) { S.auto = { x, z }; }, press(n) { input.pressed.add(n); }, place(x, z) { wick.root.position.set(x, 0, z); S.snap = 3; }, hint, canSink, canRise };
+window.__U = { hdStats, S, W, N3, FOLK, drawMap, talk, shop, swapGlass, setGlass, closeCard, openGate, dash, BOUNDS,  wick, N, N2, LC, GLASS, OIL, F, applyStage, store, G, U, input, setUnder, doAct, startSink, startRise, reset, camera, renderer, post, go(x, z) { S.auto = { x, z }; }, press(n) { input.pressed.add(n); }, place(x, z) { wick.root.position.set(x, 0, z); S.snap = 3; }, hint, canSink, canRise };
 if (QS.has('play')) { ui.title.classList.remove('on'); document.body.classList.remove('title-on'); S.mode = 'play'; }

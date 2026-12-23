@@ -2,7 +2,7 @@
 // touches falls away into ink. Patterns are computed from world position, so the dither sticks to surfaces and never crawls.
 import * as THREE from 'three';
 
-export const INK = new THREE.Color('#2b1622'), PAPER = new THREE.Color('#efcf96');
+export const INK = new THREE.Color('#2e1a2e'), PAPER = new THREE.Color('#efe0bf');   // version two: deep plum ink on warm parchment
 const BAYER = `float bayer(vec2 p){ int x = int(mod(p.x, 4.)), y = int(mod(p.y, 4.)); float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (B[y*4+x] + .5) / 16.; }`;
 
 function staticMat(grid, map) {
@@ -12,35 +12,45 @@ function staticMat(grid, map) {
     vertexShader: `varying vec3 vW, vN; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec3 vW, vN; varying vec2 vUv; uniform sampler2D uGrid, uMap; uniform vec2 uGMin, uGSize; uniform vec3 uInk, uPaper; uniform float uT;
       ${BAYER}
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+      // an engraved line every unit of x, w = its width as a share of the spacing, anti-aliased
+      float hline(float x, float w){ float d = abs(fract(x) - .5); float fw = fwidth(x) * .75 + 1e-4; return 1. - smoothstep(w * .5 - fw, w * .5 + fw, d); }
       void main(){
         #ifdef AMAP
         if (texture2D(uMap, vUv).a < .5) discard;
         #endif
         vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
         float on = 0.;
+        // version two: an etching. Anti-aliased engraved lines instead of pixel dither; the walkable shadows get an inked edge.
         if (abs(n.y) > .55) {
           vec2 c = floor(vW.xz * 12.);
           vec4 g = texture2D(uGrid, (c / 12. + .5 / 12. - uGMin) / uGSize);
           float surf = g.b > .5 ? -.6 : 0.;
-          if (vW.y > surf + .12) {                     // tops of things: ink with a diagonal paper hatch
-            on = mod(c.x + c.y, 5.) < 1. ? 1. : 0.;
-          } else if (g.r > .5) {                       // lamp shadow: solid paper ground, with a fine ink grain
-            on = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453) < .975 ? 1. : 0.;
-            vec2 f = fract(vW.xz * 12.);
-          } else if (g.r > .15) {                      // the other glass's shadow: a sparse paper lattice, there if you change glass
-            on = (mod(c.x + c.y, 4.) < 1. && mod(c.x - c.y + uT * 0., 4.) < 1.) ? 1. : 0.;
+          vec2 q = vW.xz * 12. - .5, qi = floor(q), qf = fract(q);
+          float r00 = texture2D(uGrid, ((qi + .5) / 12. - uGMin) / uGSize).r, r10 = texture2D(uGrid, ((qi + vec2(1.5, .5)) / 12. - uGMin) / uGSize).r,
+                r01 = texture2D(uGrid, ((qi + vec2(.5, 1.5)) / 12. - uGMin) / uGSize).r, r11 = texture2D(uGrid, ((qi + 1.5) / 12. - uGMin) / uGSize).r;
+          float sf = mix(mix(step(.5, r00), step(.5, r10), qf.x), mix(step(.5, r01), step(.5, r11), qf.x), qf.y);   // smooth shadow field, .5 at the edge
+          if (vW.y > surf + .12) {                     // tops of things: ink with a fine diagonal paper hatch
+            on = hline(vW.x * 9. + vW.z * 9., .22) * .9;
+          } else if (g.r > .5) {                       // lamp shadow: parchment ground with a faint grain, inked at its edge
+            float grain = noise(vW.xz * 40.); on = 1. - smoothstep(.78, .95, grain) * .55;
+            on *= .82 + .18 * hline(vW.x * 4. - vW.z * 2., .9);
+            on *= smoothstep(.5, .62, sf);
+          } else if (g.r > .15) {                      // the other glass's shadow: a paper lattice, there if you change glass
+            on = max(hline(vW.x * 7. + vW.z * 7., .14), hline(vW.x * 7. - vW.z * 7., .14)) * .85;
           } else if (g.b > .5) {                       // water in the light: ink, slow paper ripples
             float w = sin(vW.x * 1.6 + uT * 1.1 + sin(vW.z * 2.7 + uT * .7) * 1.4);
-            on = (mod(c.y, 5.) < 1. && w > .55 && bayer(c) < .7) ? 1. : 0.;
-          } else {                                     // lit ground falls away: ink, with a faint glare where light is strong
-            on = bayer(c) < (g.g - .78) * .45 ? 1. : 0.;
+            on = hline(vW.z * 7. + sin(vW.x * 2. + uT) * .3, .18) * smoothstep(.3, .8, w);
+          } else {                                     // lit ground falls away: ink, with a faint cross-hatch where light is strong
+            float gl = clamp((g.g - .7) * 2.5, 0., 1.);
+            on = hline(vW.x * 10. + vW.z * 10., .12) * gl * .7;
           }
         } else {                                       // walls and faces: ink, engraved with paper lines that thin with height
           vec2 p = abs(n.x) > abs(n.z) ? vW.zy : vW.xy;
-          vec2 c = floor(p * 12.);
-          float sp = abs(n.x) > abs(n.z) ? 3. : 4.;
           float fade = clamp(1. - vW.y / 7., .15, 1.);
-          on = (mod(c.y, sp) < 1. && bayer(c) < .85 * fade) ? 1. : 0.;
+          on = hline(p.y * 11. + noise(p * 3.) * .25, .3 * fade) * .9;
+          on = max(on, hline(p.x * 2.2 + floor(p.y * 3.) * .5, .05) * fade * .6);   // block joints
         }
         gl_FragColor = vec4(mix(uInk, uPaper, on), 1.);
         #ifdef DBG

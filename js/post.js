@@ -90,17 +90,18 @@ const gradeShader = {
 
 // Display-space pass: dithered ink wipe from a point, and two-ink snap for the underside
 const finalShader = {
-  uniforms: { tDiffuse: { value: null }, wipe: { value: 0 }, wc: { value: new THREE.Vector2(.5, .5) }, aspect: { value: 1 }, ink: { value: new THREE.Color('#2b1622') }, paper: { value: new THREE.Color('#efcf96') }, under: { value: 0 }, px: { value: 3 }, res: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, wipe: { value: 0 }, wc: { value: new THREE.Vector2(.5, .5) }, aspect: { value: 1 }, inkL: { value: new THREE.Color('#2e1a2e') }, paperL: { value: new THREE.Color('#efe0bf') }, under: { value: 0 }, px: { value: 3 }, res: { value: new THREE.Vector2(1, 1) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float wipe, aspect, under, px; uniform vec2 wc, res; uniform vec3 ink, paper;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float wipe, aspect, under, px; uniform vec2 wc, res; uniform vec3 inkL, paperL;
     float bayer(vec2 p){ int x = int(mod(p.x, 4.)), y = int(mod(p.y, 4.)); float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (B[y*4+x] + .5) / 16.; }
-    void main(){ vec4 c = texture2D(tDiffuse, vUv);
-      if (under > .5) { float l = dot(c.rgb, vec3(.2126, .7152, .0722)); float il = dot(ink, vec3(.2126,.7152,.0722)), pl = dot(paper, vec3(.2126,.7152,.0722)); c.rgb = l > (il + pl) * .5 ? paper : ink; }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 ink = pow(inkL, vec3(.4545)), paper = pow(paperL, vec3(.4545));   /* version two: the inks in display colour, so the plum reads as plum */
+      if (under > .5) { float l = dot(c.rgb, vec3(.2126, .7152, .0722)); float il = dot(ink, vec3(.2126,.7152,.0722)), pl = dot(paper, vec3(.2126,.7152,.0722)); float m = (il + pl) * .5; c.rgb = mix(ink, paper, smoothstep(m - .08, m + .08, l)); }   /* version two: two inks, edges kept soft */
       if (wipe > 0.) {
         vec2 d = vUv - wc; d.x *= aspect; float r = length(d);
-        vec2 g = floor(vUv * res / px);
-        float t = wipe * 1.9 - r * 1.25;
-        if (t > bayer(g)) c.rgb = ink;
+        vec2 g = vUv * res / 24.;   /* version two: the ink spreads like a blot, not a dither */
+        float nb = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5453), nb2 = fract(sin(dot(floor(g * 3.7), vec2(39.3, 11.7))) * 43758.5453);
+        float t = wipe * 1.9 - r * 1.25 - .5 + (nb * .6 + nb2 * .4 - .5) * .25;
+        c.rgb = mix(c.rgb, ink, smoothstep(-.03, .03, t));
       }
       gl_FragColor = c; }`
 };

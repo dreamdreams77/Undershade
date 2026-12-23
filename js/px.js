@@ -52,10 +52,11 @@ export class PX {
 
 export function texOf(canvas, o = {}) {
   const t = new THREE.CanvasTexture(canvas);
-  t.magFilter = THREE.NearestFilter; t.minFilter = o.mip ? THREE.NearestMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = !!o.mip;
+  // version two: everything is filtered smoothly; large canvases get mipmaps
+  const big = canvas.width >= 128 || canvas._hd; t.magFilter = THREE.LinearFilter; t.minFilter = big || o.mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = big || !!o.mip;
   t.colorSpace = o.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   if (o.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.repeat[0], o.repeat[1]); }
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 

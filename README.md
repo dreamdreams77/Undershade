@@ -1,3 +1,25 @@
+# Undershade — version two (the diorama)
+
+This branch (`v2`) is a separate second version of Undershade, restyled after the reference art: a detailed miniature
+diorama instead of pixel art. The gameplay, puzzles, story and sound are the same as the pixel version on `main`.
+
+What changed in version two:
+
+- **Characters are painted figurines** (`js/figure.js`): Wick in a rose hooded cape and quilted grey jacket with a brass lantern,
+  bell and keys; the Snuffers as tall wardens in ragged dark cloaks with pale faceless masks and snuffer poles with a bell and
+  hook; Mags with goggles, leather apron and a glowing piece of rose glass; Hobb with his flat cap, rope, oil jug and lantern.
+  Each walks, swings its lantern, blinks and turns its head with a small procedural rig. The sprite sheets are no longer used.
+- **Surfaces** (`js/hd.js`): smooth, high-resolution tileable textures with normal and roughness maps (rounded setts, dressed
+  stone, slate, timber framing, planks), wet puddles that catch lamplight, leaded diamond-pane windows, painted crates and barrels.
+- **Town pieces**: tapered six-sided street lanterns with finials and stone footings, stone plinths and chimney pots on the houses,
+  blue-grey slate roofs, a stone bell tower with a ribbed copper dome, soft painted flames, smooth water and mist.
+- **The underside** is an etching in deep plum ink on warm parchment: anti-aliased engraved lines instead of a pixel dither,
+  inked edges on the walkable shadows, and the figurines printed as etched figures.
+- **Look**: a lighter blue mist with warm lamp pools, a slightly closer camera, and serif type (IM Fell English SC and Alegreya).
+- Phones generate the surface textures a little smaller (`setK(3)`) so the town loads quickly.
+
+The rest of this file describes the game itself.
+
 # Undershade
 
 A small playable slice of a lantern-lit miniature canal town. You play Wick, a lamplighter carrying the last lit lantern. Every lamp you light throws real shadows, and in the underside, a flat two-colour world, those shadows are solid ground. You light, move, raise and lower lamps to stretch shadows into bridges, and keep out of sight of the two Snuffers, the night wardens who put lamps out.
@@ -25,6 +47,6 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 - `js/audio.js`: all sound is generated in WebAudio: canal water, a music box over a slow pad, hiss from the nearest lamps panned by position, Snuffer footsteps that get louder as they near, an FM-style bronze bell, and one low-pass that muffles everything in the underside.
 - `js/feel.js`: contact shadows, dust, sparks, moths, the sink ring, pickups and the closing sky lanterns.
 - Progress saves in the browser (`localStorage`), so Continue picks up at the last checkpoint.
-- `tools/wick.py`, `tools/snuffer.py`, `tools/townsfolk.py`: the sprite sheets, drawn with EmberCrown's Ember art toolkit (`python3 tools/wick.py <EmberCrown>/tools/ember_art .`).
+- `tools/wick.py`, `tools/snuffer.py`, `tools/townsfolk.py`: the pixel version's sprite sheets (not used in version two), drawn with EmberCrown's Ember art toolkit (`python3 tools/wick.py <EmberCrown>/tools/ember_art .`).
 
 Credits and licences are in `LICENSES.txt`.
