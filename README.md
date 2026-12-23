@@ -37,7 +37,7 @@ Credits and licences are in `LICENSES.txt`.
 
 This pixel version now has the same content as Undershade II (its own repo), drawn in its own pixel style.
 
-- **Two more townsfolk with side errands:** Pip, Hobb's apprentice at the end of Lampwick Quay (find his tinderbox past the locked wall and take it to Hobb), and Bram the barge hand on the market quay (find his brass whistle in Ostrel's garden). Each gives a piece of shade-glass for Mags and a full lantern. Bram, Pip and Nell are pixel sprites in `folk.png`, drawn by `tools/townsfolk.py`.
+- **Two more townsfolk with side errands:** Harmon, Hobb's apprentice at the end of Lampwick Quay (find his tinderbox past the locked wall and take it to Hobb), and Bram the barge hand on the market quay (find his brass whistle in Ostrel's garden). Each gives a piece of shade-glass for Mags and a full lantern. Bram, Harmon and Nell are pixel sprites in `folk.png`, drawn by `tools/townsfolk.py`.
 - **Story scenes:** the opening shows the town lit, then going dark lamp by lamp from the bell tower westward; the ending rings the bell six times while the camera pulls back across the relit town.
 - **A fuller score** (`js/audio.js`): an eight-bar progression whose layers (pad, bass, music box, strings, celesta and brushes, horn) come in as more lamps are lit.
 - **Wick's journal** (J, the ❦ button, or the pause menu): notes found, townsfolk met, errands, shade-glass and lamps.

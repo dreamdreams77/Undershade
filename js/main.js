@@ -42,7 +42,7 @@ const N4 = makeSnuffer(stex, sem, W.scene, { route: [[27.9, -4.6], [27.95, -4.6]
 const N5 = makeSnuffer(stex, sem, W.scene, { route: [[58.6, 5.3], [49.6, 5.3]], snuffs: [], waits: [2.4, 2.0], walk: (x, z) => G.isLand(x, z) && x > 46 && x < 63.5 && z > 2.5 && z < 7.3 }); N5.root.visible = false; N5.cone.visible = false;
 const NS = [N, N2, N3, N5]; const MOVERS = [wick.root.position, N.root.position, N2.root.position, N3.root.position, N5.root.position]; NS.forEach(n => W.under.hide.push(n.cone));
 // the townsfolk still awake: Hobb the old lamplighter in Lamp Square, Mags the glazier behind her stall,
-// Bram the barge hand on the market quay, Pip, Hobb's apprentice, at the end of Lampwick Quay, and Nell out on the harbour wharf
+// Bram the barge hand on the market quay, Harmon, Hobb's apprentice, at the end of Lampwick Quay, and Nell out on the harbour wharf
 W.bramAt = new THREE.Vector3(16.3, 0, -2.7); W.pipAt = new THREE.Vector3(-12.6, 0, 8.9);
 W.nellAt = new THREE.Vector3(53.6, 0, 3.5);
 const FOLK = ['hobb', 'mags', 'bram', 'pip', 'nell'].map((who, row) => { const t = ftex.clone(); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(.5, .2); t.offset.set(0, (4 - row) * .2); t.needsUpdate = true;
@@ -50,7 +50,7 @@ const FOLK = ['hobb', 'mags', 'bram', 'pip', 'nell'].map((who, row) => { const t
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, emissive: new THREE.Color('#2a1a14'), emissiveIntensity: .6 })); m.rotation.x = -.38; m.scale.y = 1.08;
   const at = { hobb: W.hobbAt, mags: W.magsAt, bram: W.bramAt, pip: W.pipAt, nell: W.nellAt }[who]; m.position.copy(at); W.scene.add(m);
   return { who, m, t, pos: at, blink: 2 + row * 1.3 }; });
-// side errands: Pip's tinderbox (for Hobb) on the far end of the south quay; Bram's brass whistle in Ostrel's garden
+// side errands (Harmon keeps the id 'pip', so saves from before his rename still work): Harmon's tinderbox (for Hobb) on the far end of the south quay; Bram's brass whistle in Ostrel's garden
 const ERR = [['pip', 2.2, 8.9, 'box'], ['bram', 16.2, 4.6, 'whistle']].map(([who, x, z, kind]) => { const g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: '#a8823c', roughness: .3, metalness: .8, emissive: '#5a3a10', emissiveIntensity: .4 });
   if (kind === 'box') { const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .09, .13).translate(0, .045, 0), brass); const l = new THREE.Mesh(new THREE.BoxGeometry(.21, .02, .14).translate(0, .1, 0), new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: .7 })); g.add(b, l); }
   else { const w = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .2, 10).rotateZ(Math.PI / 2).translate(0, .05, 0), brass); const r = new THREE.Mesh(new THREE.TorusGeometry(.04, .008, 4, 10).translate(-.12, .05, 0), brass); g.add(w, r); }
@@ -184,7 +184,7 @@ function doAct() {
   else if (a.kind === 'gate2') { sfx.play('nope'); toast("Barred from the far side. Its shadow isn't, if the glass is right."); }
   else if (a.kind === 'read') { a.n.read = true; S.notes[a.n.id] = 1; sfx.play('page'); story(NOTE[a.n.id][0], NOTE[a.n.id][1], true); save(); }
   else if (a.kind === 'talk') talk(a.f);
-  else if (a.kind === 'pick') { a.e.got = true; a.e.g.visible = false; sfx.play('take'); buzz(15); toast(a.e.kind === 'box' ? "Pip's tinderbox. Hobb is waiting for it in Lamp Square." : "Bram's brass whistle. Take it back to him on the market quay.", 4); save(); }
+  else if (a.kind === 'pick') { a.e.got = true; a.e.g.visible = false; sfx.play('take'); buzz(15); toast(a.e.kind === 'box' ? "Harmon's tinderbox. Hobb is waiting for it in Lamp Square." : "Bram's brass whistle. Take it back to him on the market quay.", 4); save(); }
   else if (a.kind === 'sluice') { const hi = LOW.target !== LOW.hi; W.setLevel(hi); sfx.play('crank'); toast(hi ? 'You wind the sluice shut. The Low Ward begins to fill.' : 'You wind the sluice open. The water drains, and the shadows stretch as it falls.', 4); }
   else if (a.kind === 'clap') { S.clapper = true; W.clapper.g.visible = false; sfx.play('upgrade'); buzz([20, 40, 20]); toast("Ostrel's clapper. Heavy and warm. Now the bell can speak.", 4); ui.goal.textContent = BL.on ? 'Climb the tower stair and ring the bell' : 'Light the Bell Lamp, then climb the stair'; progress(); }
   else if (a.kind === 'ring') { if (!S.clapper) { sfx.play('nope'); toast('The bell has no clapper. It would only thud.', 3); } else win(); }
@@ -193,7 +193,7 @@ function doAct() {
 // —— Story: notes left around the town, and two people still awake ——
 const NOTE = {
   decree: ['A notice nailed to the lamp post', '<p class="note">By order of the Wardens: every lamp in the town stays dark until the Bell speaks again. Any light found burning will be put out.</p><p>Someone has scratched underneath: <i>and who is going to tell the Bell?</i></p>'],
-  child: ['A note tucked into a crate', '<p class="note">Gran says the Snuffers used to be lamplighters. She says they still walk their old rounds, putting out the lamps they used to keep lit, because the Wardens told them to. I left my candle in the window anyway.</p><p>Pip</p>'],
+  child: ['A note tucked into a crate', '<p class="note">Gran says the Snuffers used to be lamplighters. She says they still walk their old rounds, putting out the lamps they used to keep lit, because the Wardens told them to. I left my candle in the window anyway.</p><p>Harmon</p>'],
   log: ['A torn page from the Wardens\' log', '<p class="note">The frost cracked the Bell and it will not ring. Ostrel the bell keeper took the last of the shade-glass up the tower to mend it. He has not come down. Lamps out by order until he does.</p>'],
   barge: ['A painted board by the water', '<p class="note">Barge rules. The lamp barge works the market reach all night. By order of the bell keeper, its lamp is never to be put out, whatever the Wardens say.</p><p>Someone has added, in chalk: <i>the shutters make a bridge, if you are small enough.</i></p>'],
   garden: ['A note pinned to the hedge', '<p class="note">Ostrel kept this garden so the lamplighters had somewhere to sit at the end of their rounds. Nobody comes now. I still water it.</p><p>Hobb</p>'],
@@ -218,9 +218,9 @@ function talk(f) {
     else story('Nell', '<p>The crates throw amber, the first mooring post throws rose, and the customs lamp makes the second post\'s shadow sea-blue. Change glass where they cross.</p>');
     return; }
   if (f.who === 'pip') { const e = E('pip');
-    if (e.done) story('Pip, lantern apprentice', '<p>Master Hobb says you found my tinderbox! He says I can carry oil to the market again, if the Snuffers ever stop.</p>');
-    else if (e.got) story('Pip, lantern apprentice', '<p>You found it! Don\'t give it to me, give it to Master Hobb in Lamp Square. He\'s the one who\'ll box my ears for losing it.</p>');
-    else story('Pip, lantern apprentice', '<p>I\'m Pip. Hobb\'s apprentice, when there were lamps to carry oil for.</p><p>I dropped my tinderbox when a Snuffer came along the quay, past the locked wall, near the old bridge. If you\'re going that way, would you take it to Master Hobb? He\'s in Lamp Square, across the canal.</p>');
+    if (e.done) story('Harmon, lantern apprentice', '<p>Master Hobb says you found my tinderbox! He says I can carry oil to the market again, if the Snuffers ever stop.</p>');
+    else if (e.got) story('Harmon, lantern apprentice', '<p>You found it! Don\'t give it to me, give it to Master Hobb in Lamp Square. He\'s the one who\'ll box my ears for losing it.</p>');
+    else story('Harmon, lantern apprentice', '<p>I\'m Harmon. Hobb\'s apprentice, when there were lamps to carry oil for.</p><p>I dropped my tinderbox when a Snuffer came along the quay, past the locked wall, near the old bridge. If you\'re going that way, would you take it to Master Hobb? He\'s in Lamp Square, across the canal.</p>');
     return; }
   if (f.who === 'bram') { const e = E('bram');
     if (e.done) story('Bram, barge hand', '<p>That barge has never stopped. Lamp\'s been lit thirty years. The Snuffers leave it alone; they say the canal owns it.</p>');
@@ -229,7 +229,7 @@ function talk(f) {
     else story('Bram, barge hand', '<p>Evening. I work the lamp barge, or I did, before the Wardens stopped the market.</p><p>When the barge passes, her shutters throw shadows clean across the canal. I lost my brass whistle in Ostrel\'s garden over the water. If the shadows ever carry you there, I\'d thank you for it.</p>');
     return; }
   if (f.who === 'hobb' && E('pip').got && !E('pip').done) { const e = E('pip'); e.done = true; S.bonus = (S.bonus || 0) + 1; S.oil = 1; sfx.play('upgrade'); buzz([20, 40, 20]); save();
-    story('Hobb', '<p>Pip\'s tinderbox! The boy would lose his own boots. Thank you, little one.</p><p>Here, a sliver of shade-glass I\'ve kept since the Bell cracked. Mags will know what to do with it. And let me fill your lantern.</p><p class="note">+1 shade-glass for Mags, and a full lantern.</p>'); return; }
+    story('Hobb', '<p>Harmon\'s tinderbox! The boy would lose his own boots. Thank you, little one.</p><p>Here, a sliver of shade-glass I\'ve kept since the Bell cracked. Mags will know what to do with it. And let me fill your lantern.</p><p class="note">+1 shade-glass for Mags, and a full lantern.</p>'); return; }
   if (f.who === 'hobb') {
     if (!S.gate) story('Hobb, who used to light this square', '<p>Forty years I lit these lamps. Then the frost cracked the Bell, the Wardens said "dark until it speaks", and the lamplighters went back out to put the lamps out instead.</p><p>You\'ve met them on the quays. Light the great lamp, little one. The east gate is chained to it.</p>');
     else if (!S.rose) story('Hobb', '<p>Hear that? The east gate, open again. That\'s Bellmarket past it. Mags keeps the glass stall, and she never sleeps. Show her that lantern.</p>');
@@ -758,7 +758,7 @@ $('buzz').addEventListener('click', e => { buzzOn = !buzzOn; e.currentTarget.tex
 $('buzz').textContent = 'Vibration: ' + (buzzOn ? 'on' : 'off'); if (!navigator.vibrate) $('buzz').hidden = true;
 $('install').addEventListener('click', async e => { const ev = window.__install; if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (er) { } window.__install = null; e.currentTarget.hidden = true; });
 // —— Wick's journal (version two): notes, townsfolk, errands, shade-glass and lamps, in one book ——
-const FOLKINFO = { hobb: ['Hobb', 'The old lamplighter of Lamp Square.'], mags: ['Mags', 'The glazier. Grinds shade-glass into lantern upgrades.'], bram: ['Bram', 'The barge hand on the market quay.'], pip: ['Pip', "Hobb's lantern apprentice, on Lampwick Quay."], nell: ['Nell', "The lighthouse keeper's daughter, on the harbour wharf."], ...(window.__folkMore || {}) };
+const FOLKINFO = { hobb: ['Hobb', 'The old lamplighter of Lamp Square.'], mags: ['Mags', 'The glazier. Grinds shade-glass into lantern upgrades.'], bram: ['Bram', 'The barge hand on the market quay.'], pip: ['Harmon', "Hobb's lantern apprentice, on Lampwick Quay."], nell: ['Nell', "The lighthouse keeper's daughter, on the harbour wharf."], ...(window.__folkMore || {}) };
 let jTab = 'notes';
 function journal(tab) { if (tab) jTab = tab; const T = [['notes', 'Notes'], ['folk', 'Townsfolk'], ['errands', 'Errands'], ['glass', 'Glass and lamps']];
   $('jtabs').innerHTML = T.map(([k, n]) => `<button data-t="${k}" class="${k === jTab ? 'on' : ''}">${n}</button>`).join('');
@@ -766,7 +766,7 @@ function journal(tab) { if (tab) jTab = tab; const T = [['notes', 'Notes'], ['fo
   let h = '';
   if (jTab === 'notes') h = W.notes.filter(n => S.ch2 || n.pos.x < 45).map(n => S.notes[n.id] ? row(true, NOTE[n.id][0], 'Found', `<button data-n="${n.id}">Read</button>`) : row(false, 'A note not found yet', '')).join('');
   if (jTab === 'folk') h = FOLK.filter(f => f.who !== 'nell' || S.ch2).map(f => { const I = FOLKINFO[f.who] || [f.who, '']; return S.talked[f.who] ? row(true, I[0], I[1]) : row(false, 'Someone you haven\'t met', ''); }).join('');
-  if (jTab === 'errands') h = ERR.map(e => { const nm = { pip: ["Pip's tinderbox", 'Find it past the locked wall, and take it to Hobb.'], bram: ["Bram's whistle", "Find it in Ostrel's garden, and take it back to Bram."] }[e.who] || [e.who, ''];
+  if (jTab === 'errands') h = ERR.map(e => { const nm = { pip: ["Harmon's tinderbox", 'Find it past the locked wall, and take it to Hobb.'], bram: ["Bram's whistle", "Find it in Ostrel's garden, and take it back to Bram."] }[e.who] || [e.who, ''];
     return S.talked[e.who] ? row(e.done, nm[0], e.done ? 'Done' : e.got ? 'Found. Take it back.' : nm[1]) : row(false, 'An errand you haven\'t been asked yet', ''); }).join('');
   if (jTab === 'glass') { const mine = LAMPS.filter(L => !L.barge && (S.ch2 ? !inTown(L) && L !== PS : inTown(L))), lit = mine.filter(L => L.on).length, all = mine.length;
     h = row(true, `Shade-glass: ${S.glass} of ${GLASS.length} found`, `${S.bonus || 0} more from errands · ${S.glass + (S.bonus || 0) - S.spent} unspent`) + row(true, `Lamps lit${S.ch2 ? ' in the harbour' : ''}: ${lit} of ${all}`, S.ch2 === 2 ? 'And the lighthouse.' : '') +

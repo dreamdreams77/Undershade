@@ -1,6 +1,6 @@
 // Offline support for the installed game: every file is cached on first visit; the page works with no network after that.
 // Bump VERSION when files change so phones pick up the new build.
-const VERSION = 'undershade-v2';
+const VERSION = 'undershade-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'folk.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'snuffer.png', 'snuffer_em.png', 'wick.png', 'wick_em.png', 'js/audio.js', 'js/feel.js', 'js/fx.js', 'js/harbour-data.js', 'js/harbour.js', 'js/input.js', 'js/kit.js', 'js/main.js', 'js/moths.js', 'js/npc.js', 'js/post.js', 'js/px.js', 'js/shade.js', 'js/under.js', 'js/wick.js', 'js/world.js', 'lib/three.module.min.js', 'lib/addons/postprocessing/EffectComposer.js', 'lib/addons/postprocessing/MaskPass.js', 'lib/addons/postprocessing/OutputPass.js', 'lib/addons/postprocessing/Pass.js', 'lib/addons/postprocessing/ShaderPass.js', 'lib/addons/postprocessing/UnrealBloomPass.js', 'lib/addons/shaders/CopyShader.js', 'lib/addons/shaders/LuminosityHighPassShader.js', 'lib/addons/shaders/OutputShader.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

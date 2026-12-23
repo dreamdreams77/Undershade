@@ -1,11 +1,11 @@
 """The townsfolk still awake, drawn with EmberCrown's Ember art toolkit (pix.py, biped.py, faces.py).
 Hobb: the old lamplighter, grey beard, patched green coat, a cap, leaning on a cane. Mags: the glazier, rose headscarf,
 leather apron, brass goggles pushed up, a pane of coloured glass in hand. Bram: the barge hand, oilskin coat and
-sou'wester, a long pole with a hooked lantern. Pip: Hobb's apprentice, a scarf and a patched jacket, carrying a crate of
+sou'wester, a long pole with a hooked lantern. Harmon: Hobb's apprentice, a scarf and a patched jacket, carrying a crate of
 lamp oil. Nell: the lighthouse keeper's daughter, a knitted cap, braids, a fisher's jumper, holding up a shard of
 sea-blue lens.
 usage: townsfolk.py <EmberCrown/tools/ember_art> <out_dir>
-Writes folk.png: 2 columns (idle, blink) x 5 rows (Hobb, Mags, Bram, Pip, Nell), 48x56 each, facing the camera."""
+Writes folk.png: 2 columns (idle, blink) x 5 rows (Hobb, Mags, Bram, Harmon, Nell), 48x56 each, facing the camera."""
 import sys, math
 sys.path.insert(0, sys.argv[1])
 from pix import *
@@ -70,7 +70,7 @@ def pane(cv, view, hand, ang):
 H_CFG = base_cfg(skin=SKIN, coat=HCOAT, sleeve=HCOAT, pants=HPANTS, boots=BOOT, head_fn=hobb_head, body_fn=hobb_body, weapon_fn=cane, strike_arm=False, ink=(20, 14, 24), head_y=19, torso_w=15, hem_w=17)
 M_CFG = base_cfg(skin=SKIN2, coat=MCOAT, sleeve=MCOAT, pants=HPANTS, boots=BOOT, head_fn=mags_head, body_fn=mags_body, weapon_fn=pane, strike_arm=False, ink=(24, 14, 28), head_y=18)
 
-# —— Bram, Pip and Nell ——
+# —— Bram, Harmon and Nell ——
 OILSK = ramp('#4a5040', '#141810', '#9aa080')
 SOU = ramp('#c8a040', '#4a2a10', '#fff0a0')     # a yellow sou'wester
 JUMPER = ramp('#6a5040', '#1e140e', '#c0a080')
