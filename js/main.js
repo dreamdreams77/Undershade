@@ -166,6 +166,7 @@ const buzz = p => { if (buzzOn && navigator.vibrate && S.mode !== 'title') try {
 function toast(msg, dur = 3) { ui.toast.textContent = msg; ui.toast.classList.add('on'); S.toastT = dur; }
 function doAct() {
   const a = actTarget(); if (!a) { if (S.carry) toast('Hang the lamp on one of the iron hooks.'); return; }
+  if (S.kindle && a.L === S.kindle.L) return;   // already kindling this one: a second tap doesn't start it over
   if (a.kind === 'light' && (a.L === F1 || a.L === F2)) { S.kindle = { L: a.L, t: 0 }; sfx.play('crank'); return; }
   if (a.kind === 'light' && S.dim) { sfx.play('nope'); toast(`Your lantern is hooded. Press ${KEY().dim} to unhood it and light the lamp.`, 3); return; }
   if (a.kind === 'beacon') { if (S.dim) { sfx.play('nope'); toast(`Your lantern is hooded. Press ${KEY().dim} to unhood it.`, 3); return; } lightBeacon(); return; }
@@ -392,7 +393,7 @@ function reset() { S.dim = false; document.body.classList.remove("dimmed");
   S.free = false; NS.forEach((n, i) => { n.snuffs = [[LC], [LB], [R1], []][i]; }); Object.assign(S, { mode: 'play', oil: 1, carry: null, seenUnder: false, crossed: false, east: false, wt: 0, inv: 0, pulley: null, stage: 0, glass: 0, seen: 0, caught: 0, time: 0, stuckT: 0, zone: '', zones: {} }); S.check.copy(START); NS.forEach(n => n.reset());
   GLASS.forEach(g => g.got = false); OIL.forEach(o => o.got = false); F.endT = 0;
   LC.lowered = false; LC.setH(LC.high); LC.sync();
-  wick.root.position.copy(START); wick.setSink(0); ui.end.classList.remove('on'); document.body.classList.remove('end-on'); ui.goal.textContent = 'Light the great lamp across the canal';
+  wick.root.position.copy(START); wick.setSink(0); post.fin.uniforms.wipe.value = 0; S.auto = null; S.dash = null; ui.end.classList.remove('on'); document.body.classList.remove('end-on'); ui.goal.textContent = 'Light the great lamp across the canal';
 }
 
 // —— Hints: one line, written for whatever is in front of Wick ——
@@ -406,13 +407,16 @@ function hint() {
     if (!PA.on) return 'Light the lamp at the foot of the pier.';
     if (!PR.on) return 'Light the rose lamp by the net racks.';
     if (p.x > 50.3 && p.x < 52.3 && p.z < -2.4) return S.col !== 'amber' ? `The crates' shadow is amber. Press ${K.glass} for amber glass, then ${K.sink} to sink.` : `Press ${K.sink} to sink into the crates' amber shadow.`;
-    return 'Walk out to the end of the pier. Three shadows reach for the rock from there.';
+    // the crates fill the pier, so the way out starts this side of them, in the sea-blue shadow the customs lamp gives them
+    if (p.x > 50.3 && p.x < 52.3 && p.z < 1.2) { if (S.col !== 'sea') return `The crates block the pier, but the customs lamp throws their shadow this side of them, sea-blue. Press ${K.glass} for sea-blue glass.`;
+      return canSink() ? `Press ${K.sink} and go under the crates. Their amber shadow starts on the far side.` : "Stand in the crates' sea-blue shadow, just this side of them."; }
+    return 'Walk out along the pier to the crates. Three shadows reach for the rock from there.';
   }
   if (U.on) {
     if (S.oil < .3) return 'Your lantern is fading down here. Rise soon.';
     if (!S.seenUnder) return `Shadow is solid ground down here. Walk to where there's land above, then press ${K.rise}.`;
-    if (S.ch2 === 1 && p.x > 46 && p.z < -4.4 && p.z > -10.4) { const at = ['rose', 'sea', 'amber'].find(k => k !== S.col && G.holdsFor(p.x, p.z, k)); if (at) return `A ${at === 'sea' ? 'sea-blue' : at} shadow crosses yours here. Press ${K.glass} to change glass and follow it.`;
-      return S.col === 'amber' ? 'Follow the amber shadow out. Look for where the rose shadow crosses it.' : S.col === 'rose' ? 'Follow the rose shadow toward the rock. The sea-blue one crosses it near the second post.' : 'The sea-blue shadow runs on to the rock.'; }
+    if (S.ch2 === 1 && p.x > 46 && p.z < -.4 && p.z > -10.4) { const at = ['rose', 'sea', 'amber'].find(k => k !== S.col && G.holdsFor(p.x, p.z, k)); if (at) return `A ${at === 'sea' ? 'sea-blue' : at} shadow crosses yours here. Press ${K.glass} to change glass and follow it.`;
+      return S.col === 'amber' ? 'Follow the amber shadow out. Look for where the rose shadow crosses it.' : S.col === 'sea' && p.z > -2.6 ? "Walk under the crates. Their amber shadow starts there: change glass where it crosses yours." : S.col === 'rose' ? 'Follow the rose shadow toward the rock. The sea-blue one crosses it near the second post.' : 'The sea-blue shadow runs on to the rock.'; }
     if (S.rose && G.isOther(p.x, p.z)) return `Another glass's shadow crosses yours here. Press ${K.glass} to change glass and follow it.`;
     if (S.rose && p.x > 24 && p.x < 25.7) return 'Look for the faint lattice: the other glass\'s shadow. Change glass where they cross.';
     if (!canRise()) return 'There is water or stone above you here. Keep walking.';
@@ -482,7 +486,8 @@ function hint() {
 // —— Progress, saving and the nudge marker ——
 const SAVE = 'undershade.save.v1';
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(SAVE, JSON.stringify(v)) : localStorage.removeItem(SAVE); } catch (e) { } } };
-function save() { store.set({ bonus: S.bonus || 0, errands: ERR.map(e => (e.got ? 1 : 0) + (e.done ? 2 : 0)), talked: S.talked, clapper: S.clapper, rose: S.rose, ups: S.ups, spent: S.spent, notes: S.notes, stage: S.stage, glass: GLASS.filter(g => g.got).map(g => g.i), oil: OIL.map((o, i) => o.got ? i : -1).filter(i => i >= 0), seen: S.seen, caught: S.caught, time: Math.round(S.time), ch2: S.ch2 === 1 ? 1 : 0, sea: !!S.sea }); }
+function save() { if (S.free) return;   // after an ending the save stays cleared, so Continue can't drop you back before it
+  store.set({ bonus: S.bonus || 0, errands: ERR.map(e => (e.got ? 1 : 0) + (e.done ? 2 : 0)), talked: S.talked, clapper: S.clapper, rose: S.rose, ups: S.ups, spent: S.spent, notes: S.notes, stage: S.stage, glass: GLASS.filter(g => g.got).map(g => g.i), oil: OIL.map((o, i) => o.got ? i : -1).filter(i => i >= 0), seen: S.seen, caught: S.caught, time: Math.round(S.time), ch2: S.ch2 === 1 ? 1 : 0, sea: !!S.sea }); }
 function progress() { S.stuckT = 0; save(); }
 function applyStage(st) {
   if (st >= 1) { LA.on = true; S.east = true; wick.root.position.set(.4, 0, 5.5); }
@@ -499,7 +504,7 @@ const marker = (() => { const c = document.createElement('canvas'); c.width = 9;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })); s.scale.set(.45, .45, 1); s.renderOrder = 50; s.visible = false; W.scene.add(s); return s; })();
 function nudgeTarget() {
   const p = wick.root.position, H2 = W.hooks[1];
-  if (S.ch2 === 1) { if (!S.sea) return W.nellAt; if (p.z < -10) return W.beacon.at; if (!PA.on) return PA.light.position; if (!PR.on) return PR.light.position; return v3b.set(51.3, 0, -4.6); }
+  if (S.ch2 === 1) { if (!S.sea) return W.nellAt; if (p.z < -10) return W.beacon.at; if (!PA.on) return PA.light.position; if (!PR.on) return PR.light.position; return p.z < -2.2 ? v3b.set(51.3, 0, -4.6) : v3b.set(51.6, 0, -.75); }
   if (!LA.on) return LA.light.position;
   if (p.z > 2 && p.x < -1.3) return v3b.set(-2.2, 0, 5.5);
   if (p.z > 2) { if (!LB.on) return LB.light.position; if (S.carry) return H2.pos; if (LB.hook !== H2) return LB.light.position; return v3b.set(2.9, 0, 2.6); }
@@ -740,14 +745,14 @@ function begin(cont) {
 }
 $('storyok').addEventListener('click', () => closeCard()); $('shopok').addEventListener('click', () => closeCard());
 addEventListener('keydown', e => { if (!cardOpen) return; const k = e.key.toLowerCase(); if (k === 'escape' || ((k === 'e' || k === 'enter' || k === ' ') && cardOpen === ui.story)) { e.preventDefault(); e.stopImmediatePropagation(); closeCard(); } }, true);
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (S.mode === 'title' && ['enter', ' ', 'e'].includes(k)) begin(!!store.get()); if ((k === 'escape' || k === 'p') && !['title', 'won'].includes(S.mode) && !cardOpen) setPause(!S.paused); });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (S.mode === 'title' && ['enter', ' ', 'e'].includes(k)) begin(!!store.get()); if ((k === 'escape' || k === 'p') && S.mode === 'intro') S.skip = true; else if ((k === 'escape' || k === 'p') && !['title', 'won', 'won2'].includes(S.mode) && !cardOpen) setPause(!S.paused); });
 $('begin').addEventListener('click', e => { e.currentTarget.blur(); begin(false); });
 ui.cont.addEventListener('click', e => { e.currentTarget.blur(); begin(true); });
 { const sv = store.get(); if (sv && sv.stage > 0) { ui.cont.hidden = false; $('begin').textContent = 'New game'; } }
 try { const b = JSON.parse(localStorage.getItem('undershade.best') || 'null'); if (b) $('best').textContent = `Best: ${Math.floor(b.time / 60)}:${String(b.time % 60).padStart(2, '0')} to the bell · ${b.medals} of 4 medals`; } catch (e) { }
 $('c').addEventListener('pointerdown', () => { if (S.mode === 'intro') S.skip = true; });
 function setPause(on) { S.paused = on; S.pausedDrawn = false; ui.pause.classList.toggle('on', on); document.body.classList.toggle('paused', on); if (on) $('resume').focus(); clock.getDelta(); }
-$('pausebtn').addEventListener('click', e => { e.currentTarget.blur(); if (!['title', 'won', 'won2'].includes(S.mode)) setPause(true); });
+$('pausebtn').addEventListener('click', e => { e.currentTarget.blur(); if (S.mode === 'intro') { S.skip = true; return; } if (!['title', 'won', 'won2'].includes(S.mode)) setPause(true); });
 $('resume').addEventListener('click', () => setPause(false));
 $('retry').addEventListener('click', () => { setPause(false); S.final = null; S.kindle = null; N4.root.visible = false; if (U.on) setUnder(false); S.mode = 'play'; wick.setSink(0); post.fin.uniforms.wipe.value = 0; dropLamp(); wick.root.position.copy(S.check); S.snap = 3; NS.forEach(n => n.reset()); });
 $('restart').addEventListener('click', () => { setPause(false); store.set(null); reset(); S.zones = { 'Lampwick Quay': 1 }; banner('Lampwick Quay'); });
