@@ -16,7 +16,18 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 | Change lantern glass (once you have rose or sea-blue glass) | G | GLASS |
 | Hood the lantern (once past the first gate) | C / H | DIM |
 | Wick's journal | J | ❦ button |
-| Pause (map, gentle mode, vibration) | Esc / P | II button |
+| Pause (map, journal, settings) | Esc / P | II button |
+
+## Settings
+
+One menu, from **Settings** on the title screen or in the pause menu. Everything is saved on the device between plays.
+
+- **Music** and **Sound effects**: separate volume sliders (the score is one bus, lamps, water, footsteps and the bell another).
+- **All sound**: on or off, the same switch as the ♪ button.
+- **Text size**: Small, Normal, Large or Larger, for captions, hints, cards, the journal and the menus.
+- **Gentle mode**, **Vibration** and **Picture** (sharper or faster) moved here from the pause menu and keep their old saved values.
+
+Code: `js/settings.js`; the two volume buses are in `js/audio.js` (`setVolume`, `setMuted`).
 
 ## How it's built
 

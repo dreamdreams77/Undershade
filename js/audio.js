@@ -1,12 +1,15 @@
 // Sound, all made in WebAudio (no files): canal water, a slow music box, a low drone in the underside, and small effects.
 export class Sfx {
-  constructor() { this.ctx = null; this.muted = false; }
+  constructor() { this.ctx = null; this.muted = false; this.vol = { music: 1, sound: 1 }; this._m = false; }
   start() {
     if (this.ctx) { this.ctx.resume?.(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     const c = this.ctx = new A(); this.master = c.createGain(); this.master.gain.value = .8;
     // everything passes one low-pass: wide open in the town, closed down to a muffled thump in the underside
-    this.muff = c.createBiquadFilter(); this.muff.type = 'lowpass'; this.muff.frequency.value = 18000; this.muff.Q.value = .7; this.master.connect(this.muff); this.muff.connect(c.destination);
+    this.muff = c.createBiquadFilter(); this.muff.type = 'lowpass'; this.muff.frequency.value = 18000; this.muff.Q.value = .7; this.master.connect(this.muff);
+    // two volume buses (settings): sound effects and ambience go through master, the score through mus; both feed the room by their own sends
+    this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 1; this.muff.connect(this.out); this.out.connect(c.destination);
+    this.mus = c.createGain(); this.mus.connect(this.muff); this.fxWet = c.createGain(); this.musWet = c.createGain(); this.applyVol();
     // hiss for the nearest lit lamps: looped noise, a band-pass, and a stereo pan per voice
     const hb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), hd = hb.getChannelData(0); for (let i = 0; i < hd.length; i++) hd[i] = (Math.random() * 2 - 1) * (.6 + .4 * Math.random());
     this.hiss = [0, 1, 2].map(i => { const s = c.createBufferSource(); s.buffer = hb; s.loop = true; s.loopStart = i * .37; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600 + i * 700; bp.Q.value = .9;
@@ -14,7 +17,7 @@ export class Sfx {
     // a soft room so the music box rings
     this.verb = c.createConvolver(); const L = c.sampleRate * 2.4, b = c.createBuffer(2, L, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6); }
-    this.verb.buffer = b; const vg = c.createGain(); vg.gain.value = .35; this.verb.connect(vg); vg.connect(this.master);
+    this.verb.buffer = b; const vg = c.createGain(); vg.gain.value = .28; this.verb.connect(vg); vg.connect(this.muff); this.fxWet.connect(this.verb); this.musWet.connect(this.verb);
     // water: brown noise through a moving low-pass
     const nb = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = nb.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.2; }
@@ -29,12 +32,12 @@ export class Sfx {
   tone(f, t, dur, v = .12, type = 'sine', wet = true, att = .008) {
     const c = this.ctx; const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
-    o.connect(g); g.connect(this.master); if (wet) g.connect(this.verb); o.start(t); o.stop(t + dur + .05); return o;
+    o.connect(g); g.connect(this._m ? this.mus : this.master); if (wet) g.connect(this._m ? this.musWet : this.fxWet); o.start(t); o.stop(t + dur + .05); return o;
   }
   noise(t, dur, f, q, v) {
     const c = this.ctx, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-    const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur); s.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.verb); s.start(t);
+    const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur); s.connect(bp); bp.connect(g); g.connect(this._m ? this.mus : this.master); g.connect(this._m ? this.musWet : this.fxWet); s.start(t);
     return bp;
   }
   // lamps: [{x, z, k}] lit lamps with flicker k; L: listener {x, z}
@@ -59,12 +62,12 @@ export class Sfx {
     const c = this.ctx, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = (Math.random() - .5) * 10;
     lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .4;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.setValueAtTime(v, t + Math.max(att, dur - rel)); g.gain.linearRampToValueAtTime(0, t + dur);
-    o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.verb); o.start(t); o.stop(t + dur + .05);
+    o.connect(lp); lp.connect(g); g.connect(this._m ? this.mus : this.master); g.connect(this._m ? this.musWet : this.fxWet); o.start(t); o.stop(t + dur + .05);
   }
   tick() {
     if (!this.ctx || this.muted) return; const c = this.ctx, now = c.currentTime;
     if (this.bar === undefined) { this.bar = 0; this.nextBar = now + .4; this.level = this.level ?? 0; }
-    while (this.nextBar < now + .25) { this.playBar(this.nextBar, this.bar++); this.nextBar += this.barLen(); }
+    this._m = true; try { while (this.nextBar < now + .25) { this.playBar(this.nextBar, this.bar++); this.nextBar += this.barLen(); } } finally { this._m = false; }
   }
   barLen() { return 4 * 60 / (this.under ? 56 : 66); }
   playBar(t0, n) {
@@ -124,5 +127,10 @@ export class Sfx {
       const s = c.createBufferSource(); s.buffer = b; s.loop = true; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
       this.rainG = c.createGain(); this.rainG.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(this.rainG); this.rainG.connect(this.master); s.start(); }
     this.rainG.gain.setTargetAtTime(k * .16, c.currentTime, .3); }
-  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : .8; return this.muted; }
+  toggle() { return this.setMuted(!this.muted); }
+  setMuted(m) { this.muted = !!m; if (this.out) this.out.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, .02); return this.muted; }
+  // kind 'music' or 'sound', v 0..1; kept before the sound starts and applied when it does
+  setVolume(kind, v) { this.vol[kind] = Math.max(0, Math.min(1, +v || 0)); this.applyVol(); }
+  applyVol() { if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .03), m = this.vol.music ** 1.6, s = this.vol.sound ** 1.6;   // a curve, so the slider feels even to the ear
+    set(this.master, .8 * s); set(this.fxWet, s); set(this.mus, .8 * m); set(this.musWet, m); }
 }

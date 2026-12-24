@@ -10,6 +10,7 @@ import { HB } from './harbour-data.js';
 import { rain as rainFx } from './fx.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
+import { makeSettings } from './settings.js';
 import { makeFeel, glassSprite, oilSprite } from './feel.js';
 
 const QS = new URLSearchParams(location.search);
@@ -110,7 +111,7 @@ resize(); addEventListener('resize', resize);
 // —— State ——
 const START = new THREE.Vector3(-10.6, 0, 6.6);
 const S = { gentle: (() => { try { return localStorage.getItem('undershade.gentle') === '1'; } catch (e) { return false; } })(), slowN: 0, noBloom: false, rose: false, col: 'amber', ups: {}, spent: 0, notes: {}, talked: {}, gate: 0, dashCd: 0, lastMv: { x: 0, y: 1 }, stage: 0, east: false, seen: 0, caught: 0, shake: 0, glass: 0, stuckT: 0, zone: '', zones: {}, time: 0, inv: 0, check: null, metC: false, pulley: null, mode: 'title', oil: 1, carry: null, k: 0, t: 0, sinkFrom: new THREE.Vector3(), seenUnder: false, crossed: false, wt: 0, toastT: 0, hintTxt: '', intro: 0 };
-wick.root.position.copy(START); S.check = START.clone(); S.lowQ = scale < baseScale; if (S.lowQ) $('quality').textContent = 'Picture: faster';
+wick.root.position.copy(START); S.check = START.clone(); S.lowQ = scale < baseScale;
 const camT = new THREE.Vector3(-6, .8, 3), camP = new THREE.Vector3();
 let camDist = 20, camExtra = 1.6;
 
@@ -756,11 +757,14 @@ $('pausebtn').addEventListener('click', e => { e.currentTarget.blur(); if (S.mod
 $('resume').addEventListener('click', () => setPause(false));
 $('retry').addEventListener('click', () => { setPause(false); S.final = null; S.kindle = null; N4.root.visible = false; if (U.on) setUnder(false); S.mode = 'play'; wick.setSink(0); post.fin.uniforms.wipe.value = 0; dropLamp(); wick.root.position.copy(S.check); S.snap = 3; NS.forEach(n => n.reset()); });
 $('restart').addEventListener('click', () => { setPause(false); store.set(null); reset(); S.zones = { 'Lampwick Quay': 1 }; banner('Lampwick Quay'); });
-$('quality').addEventListener('click', e => { S.lowQ = !S.lowQ; e.currentTarget.textContent = 'Picture: ' + (S.lowQ ? 'faster' : 'sharper'); scale = S.lowQ ? scale * .7 : baseScale; resize(); try { localStorage.setItem('undershade.lowq', S.lowQ ? '1' : ''); } catch (e) { } });
-$('gentle').addEventListener('click', e => { S.gentle = !S.gentle; e.currentTarget.textContent = 'Gentle mode: ' + (S.gentle ? 'on' : 'off'); try { localStorage.setItem('undershade.gentle', S.gentle ? '1' : '0'); } catch (er) { } });
-$('gentle').textContent = 'Gentle mode: ' + (S.gentle ? 'on' : 'off');
-$('buzz').addEventListener('click', e => { buzzOn = !buzzOn; e.currentTarget.textContent = 'Vibration: ' + (buzzOn ? 'on' : 'off'); try { localStorage.setItem('undershade.buzz', buzzOn ? '1' : '0'); } catch (er) { } if (buzzOn) buzz(20); });
-$('buzz').textContent = 'Vibration: ' + (buzzOn ? 'on' : 'off'); if (!navigator.vibrate) $('buzz').hidden = true;
+// —— Settings: one menu, from the title and the pause menu (js/settings.js); each keeps its old storage key ——
+const SET = makeSettings({ sfx, onMute: m => $('mute').classList.toggle('off', m), toggles: [
+  { id: 'gentle', get: () => S.gentle, set: on => { S.gentle = on; try { localStorage.setItem('undershade.gentle', on ? '1' : '0'); } catch (er) { } } },
+  { id: 'buzz', get: () => buzzOn, set: on => { buzzOn = on; try { localStorage.setItem('undershade.buzz', on ? '1' : '0'); } catch (er) { } if (on) buzz(20); } },
+  { id: 'quality', get: () => !S.lowQ, text: on => on ? 'Sharper' : 'Faster', set: on => { S.lowQ = !on; scale = S.lowQ ? scale * .7 : baseScale; resize(); try { localStorage.setItem('undershade.lowq', S.lowQ ? '1' : ''); } catch (er) { } } }] });
+if (!navigator.vibrate) $('buzzrow').hidden = true;
+$('setmenu').addEventListener('click', () => SET.open(ui.pause));
+$('settitle').addEventListener('click', e => { e.currentTarget.blur(); if (S.mode === 'title') SET.open(ui.title); });
 $('install').addEventListener('click', async e => { const ev = window.__install; if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (er) { } window.__install = null; e.currentTarget.hidden = true; });
 // —— Wick's journal (version two): notes, townsfolk, errands, shade-glass and lamps, in one book ——
 const FOLKINFO = { hobb: ['Hobb', 'The old lamplighter of Lamp Square.'], mags: ['Mags', 'The glazier. Grinds shade-glass into lantern upgrades.'], bram: ['Bram', 'The barge hand on the market quay.'], pip: ['Harmon', "Hobb's lantern apprentice, on Lampwick Quay."], nell: ['Nell', "The lighthouse keeper's daughter, on the harbour wharf."], ...(window.__folkMore || {}) };
@@ -811,16 +815,16 @@ function drawMap() {
   GLASS.forEach(gl => { const a = area(gl); cnt[a]++; if (gl.got) got[a]++; });
   $('mapinfo').innerHTML = names.map((n, i) => i >= 2 && !S.gate ? '' : `<span><b>${got[i]} of ${cnt[i]}</b> shade-glass in ${n}</span>`).join('') + `<span><b>${Object.keys(S.notes).length} of ${W.notes.length}</b> notes read</span>`;
 }
-$('sound').addEventListener('click', e => { const m = sfx.toggle(); e.currentTarget.textContent = 'Sound: ' + (m ? 'off' : 'on'); $('mute').classList.toggle('off', m); });
 // after the ending: the town stays lit, the Snuffers are lamplighters again, and Wick can walk anywhere to find what was missed
 $('roam').addEventListener('click', e => { e.currentTarget.blur(); if (S.mode === 'won2') { roam2(); return; } if (S.mode !== 'won') return; S.free = true; S.mode = 'play'; $('ch2menu').hidden = false; ui.end.classList.remove('on'); document.body.classList.remove('end-on');
   NS.forEach(n => { n.snuffs = []; n.state = 'patrol'; n.sus = 0; }); const left = GLASS.filter(g => !g.got).length;
   ui.goal.textContent = left ? `The town is lit. ${left} shade-glass still hidden.` : 'The town is lit.'; S.snap = 0; input.clear(); });
 $('again').addEventListener('click', e => { e.currentTarget.blur(); if (S.mode !== 'won' && S.mode !== 'won2') return; reset(); input.clear(); });
-$('mute').addEventListener('click', e => { const m = sfx.toggle(); e.currentTarget.classList.toggle('off', m); $('sound').textContent = 'Sound: ' + (m ? 'off' : 'on'); e.currentTarget.blur(); });
+$('mute').addEventListener('click', e => { sfx.start(); SET.toggleMute(); e.currentTarget.blur(); });
 ui.load.remove(); ui.title.classList.add('on');
 requestAnimationFrame(loop);
 
 // test hooks (used to check the build)
 window.__U = { begin, startCh2, lightBeacon, N5, HLS, journal, SWARMS, RAIN, setDim, mothTick, rainTick, win, ERR, S, W, N3, FOLK, drawMap, talk, shop, swapGlass, setGlass, closeCard, openGate, dash, BOUNDS,  wick, N, N2, LC, GLASS, OIL, F, applyStage, store, G, U, input, setUnder, doAct, startSink, startRise, reset, camera, renderer, post, go(x, z) { S.auto = { x, z }; }, press(n) { input.pressed.add(n); }, place(x, z) { wick.root.position.set(x, 0, z); S.snap = 3; }, hint, canSink, canRise };
+window.__U.sfx = sfx; window.__U.SET = SET;
 if (QS.has('play')) { ui.title.classList.remove('on'); document.body.classList.remove('title-on'); S.mode = 'play'; }
