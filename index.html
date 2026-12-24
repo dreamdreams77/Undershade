@@ -117,6 +117,13 @@ body.under.rose{--paper:#f6b4ca}body.under.sea{--paper:#cfe4e8}
 .card{overflow:auto}
 @media (prefers-reduced-motion:reduce){#sink.ready,#oil.low #oilfill{animation:none}}
 
+/* the lantern bar belongs to play: hidden on the title, end cards, cutscenes and the pause menu (#oil's own display:flex outranked .hud) */
+body.title-on #oil,body.end-on #oil,body.cine #oil,body.paused #oil{display:none}
+#sneak,#glass,#can{white-space:nowrap}
+/* narrow phones: the lantern bar keeps clear of the journal, pause and sound icons, wrapping its words to a second line; the goal and hint move down to make room */
+@media (max-width:640px){#oil{flex-wrap:wrap;max-width:calc(100vw - 152px);row-gap:3px}#oil>div{width:min(26vw,110px)}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 54px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 84px)}body.touch #lens{display:none}}
+/* phones on their side and small laptops: the centred goal would sit on the lantern bar's words, so it drops below them */
+@media (min-width:641px) and (max-width:1180px){#goal{top:calc(max(12px,env(safe-area-inset-top)) + 36px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 66px)}}
 /* settings menu */
 #setcard{background:#07050cd9;place-items:safe center}.setwrap{width:min(480px,94vw);text-align:center}
 .sets{display:grid;gap:8px;text-align:left}
