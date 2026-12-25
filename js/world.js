@@ -8,6 +8,8 @@ import { sky, stars, particles, flick, shaft } from './fx.js';
 import { ShadeGrid } from './shade.js';
 import { harbourLand, harbourSea } from './harbour-data.js';
 import { buildHarbour } from './harbour.js';
+import { marshLand, marshWater } from './marsh-data.js';
+import { buildMarsh } from './marsh.js';
 
 export const WATER_Y = -0.6, CANAL = [-2, 2];
 export const BOUNDS = { x0: -13.6, x1: 13.6, z0: -7.2, z1: 9.4 };
@@ -27,7 +29,7 @@ export function floorAt(x, z) {
   if (inLow(x, z)) { for (const b of LOWF) if (inBox(x, z, b)) return b[4]; return -1.0; }
   return 0;
 }
-export const isWater = (x, z) => !harbourLand(x, z) && ((z > CANAL[0] && z < CANAL[1]) || harbourSea(x, z) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]) || (x > MOAT[0] && x < MOAT[1] && z > MOAT[2] && z <= CANAL[0]) || (inLow(x, z) && floorAt(x, z) < LOW.level));
+export const isWater = (x, z) => !harbourLand(x, z) && !marshLand(x, z) && (marshWater(x, z) || (z > CANAL[0] && z < CANAL[1]) || harbourSea(x, z) || (x > CUT[0] && x < CUT[1] && z > CUT[2] && z <= CANAL[0]) || (x > MOAT[0] && x < MOAT[1] && z > MOAT[2] && z <= CANAL[0]) || (inLow(x, z) && floorAt(x, z) < LOW.level));
 export const surfaceAt = (x, z) => inLow(x, z) ? Math.max(floorAt(x, z), LOW.level) : isWater(x, z) ? WATER_Y : floorAt(x, z);
 
 // puddles: a 16 m roughness map over the 4 m cobble tile, so the wet patches never visibly repeat
@@ -46,7 +48,7 @@ export function buildWorld(Q) {
   const scene = new THREE.Scene(), MM = mats();
   const FOG = new THREE.Color('#141a2c');
   scene.fog = new THREE.FogExp2(FOG, .028);
-  const grid = new ShadeGrid({ x0: -16, x1: 66, z0: -18, z1: 12, ppm: 12,   // out to the harbour and the lighthouse rock
+  const grid = new ShadeGrid({ x0: -16, x1: 100, z0: -18, z1: 12, ppm: 12,   // out to the harbour, the lighthouse rock and the marsh
     surfaceAt,
     waterAt: isWater });
   const W = { scene, grid, lamps: {}, hooks: [], anim: [], under: { hide: [], show: [] }, windows: [], winLights: [] };
@@ -171,7 +173,8 @@ export function buildWorld(Q) {
   const brass = new THREE.MeshStandardMaterial({ color: '#7a5a2a', roughness: .45, metalness: .75 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#16151b', roughness: .55, metalness: .5 });
   const glassM = (c = '#ffb060') => new THREE.MeshStandardMaterial({ color: '#3a2a20', emissive: new THREE.Color(c), emissiveIntensity: 0, roughness: .2, transparent: true, opacity: .9 });
-  const LCOL = { amber: { light: '#ffa04a', glass: '#ffb060', halo: '#ffab55', beam: '#ffb466', flame: [1, 1, 1] }, sea: { light: '#3ab8ff', glass: '#58c8f0', halo: '#6ad4ff', beam: '#7adcff', flame: [.55, 1.0, 1.35] }, rose: { light: '#ff5296', glass: '#ff6aa8', halo: '#ff78b0', beam: '#ff8ab8', flame: [1.1, .55, .9] } };
+  const LCOL = { amber: { light: '#ffa04a', glass: '#ffb060', halo: '#ffab55', beam: '#ffb466', flame: [1, 1, 1] }, sea: { light: '#3ab8ff', glass: '#58c8f0', halo: '#6ad4ff', beam: '#7adcff', flame: [.55, 1.0, 1.35] }, rose: { light: '#ff5296', glass: '#ff6aa8', halo: '#ff78b0', beam: '#ff8ab8', flame: [1.1, .55, .9] },
+    pale: { light: '#cfe4ff', glass: '#e4f2ff', halo: '#cfe6ff', beam: '#dcecff', flame: [.8, 1.0, 1.3] } };   // pale: the marsh Lantern Warden's lamp
   W.LCOL = LCOL;
   function lantern(scale = 1, col = 'amber') { const C = LCOL[col];
     const g = new THREE.Group(), s = scale;
@@ -427,6 +430,7 @@ export function buildWorld(Q) {
     }
 
   W.harbour = buildHarbour({ scene, W, add, occ, makeLamp, MM, WATER_Y, note, kerb, cob, stone, brass, blackIron });
+  W.marsh = buildMarsh({ scene, W, occ, makeLamp, MM, WATER_Y, note, blackIron, mobile: Q.mobile });
   // —— Houses on the north bank (windows face the canal) ——
   const H1 = [
     { x: -11.2, z: -10.2, w: 4.6, d: 4.2, h: 4.4, wall: 'wall', roof: 'roof', door: 1.2, windows: [[-1.2, 1.9]], upper: [[-1.0, 3.4], [1.1, 3.4]] },
@@ -574,9 +578,9 @@ export function buildWorld(Q) {
     const ls = Object.values(W.lamps);
     ls.forEach((L, i) => {
       const k = L.on ? flick(t, i * 3.1) : 0; L.fl = k;
-      L.light.intensity = L.I * k * (L.carried ? .7 : 1) * (L.boost ?? 1);
+      L.light.intensity = L.I * k * (L.carried ? .7 : 1) * (L.boost ?? 1) * (L.fade ?? 1);   // fade: a peat lamp burning down
       const fp = L.light.position, bh = Math.max(.3, fp.y - .1); L.beam.visible = L.on && !L.carried; L.beam.position.set(fp.x, fp.y - .1, fp.z); L.beam.scale.set(.25 + bh * .5, bh, .25 + bh * .5); L.beam.material.uniforms.k.value = .2 * k; L.beam.material.uniforms.t.value = t;
-      const d = L.lan.userData; d.glass.material.emissiveIntensity = 2.2 * k; d.flame.visible = L.on; d.flame.userData.update(t, null, k); d.halo.material.opacity = .55 * k; d.halo.visible = L.on;
+      const d = L.lan.userData; d.glass.material.emissiveIntensity = 2.2 * k; d.flame.visible = L.on; d.flame.userData.update(t, null, k); d.halo.material.opacity = .55 * k * (L.fade ?? 1); d.halo.visible = L.on;
     });
     // hand the real lights to the lit lamps nearest the focus; shadow maps redraw only when their lamp changes or something moves near it
     // only movers that actually moved this frame force a shadow redraw: an idle Wick or a waiting Snuffer costs nothing

@@ -3,9 +3,10 @@ Hobb: the old lamplighter, grey beard, patched green coat, a cap, leaning on a c
 leather apron, brass goggles pushed up, a pane of coloured glass in hand. Bram: the barge hand, oilskin coat and
 sou'wester, a long pole with a hooked lantern. Harmon: Hobb's apprentice, a scarf and a patched jacket, carrying a crate of
 lamp oil. Nell: the lighthouse keeper's daughter, a knitted cap, braids, a fisher's jumper, holding up a shard of
-sea-blue lens.
+sea-blue lens. Corin: the lighthouse keeper, Nell's father: a navy pea coat, a peaked keeper's cap, a white beard and an
+oil can.
 usage: townsfolk.py <EmberCrown/tools/ember_art> <out_dir>
-Writes folk.png: 2 columns (idle, blink) x 5 rows (Hobb, Mags, Bram, Harmon, Nell), 48x56 each, facing the camera."""
+Writes folk.png: 2 columns (idle, blink) x 6 rows (Hobb, Mags, Bram, Harmon, Nell, Corin), 48x56 each, facing the camera."""
 import sys, math
 sys.path.insert(0, sys.argv[1])
 from pix import *
@@ -153,12 +154,40 @@ B_CFG = base_cfg(skin=SKIN2, coat=OILSK, sleeve=OILSK, pants=HPANTS, boots=BOOT,
 P_CFG = base_cfg(skin=SKIN, coat=PJACK, sleeve=PJACK, pants=HPANTS, boots=BOOT, head_fn=pip_head, body_fn=pip_body, front_fn=pip_crate, ink=(24, 16, 20), head_y=23, shoulder_y=31, hem_y=41, torso_w=12, hem_w=14, arm_len=8, head_rx=8.4, head_ry=7.8)
 N_CFG = base_cfg(skin=SKIN, coat=NJUMP, sleeve=NJUMP, pants=NSKIRT, boots=BOOT, head_fn=nell_head, body_fn=nell_body, weapon_fn=nell_shard, strike_arm=False, ink=(14, 20, 26), head_y=20, shoulder_y=29, hem_y=41, torso_w=13, hem_w=15)
 
+# —— Corin ——
+PEA = ramp('#2a3450', '#0a0e1c', '#7888b0')
+KCAP = ramp('#1e2436', '#080a12', '#5a6488')
+WHITE = ramp('#e8e4dc', '#6a6460', '#ffffff')
+CANM = ramp('#5a6a5a', '#141c18', '#a8b8a0')
+CFACE = dict(eye='#1a1418', brow='#c8c4bc', blush='#d88a80', mouth='#6a3040', lash=False)
+
+def corin_head(cv, view, hx, hy, hurt):
+    ys = np.arange(H)[:, None] * np.ones((1, W))
+    cv.shade(ell_mask(W, H, hx, hy + .6, 8.4, 7.8), SKIN, rad=4.5, rim='all', bias=.16)
+    cv.shade(ell_mask(W, H, hx, hy + 6.4, 7.6, 5.0) & (ys > hy + 3), WHITE, rad=3.0, rim='all')   # the white beard
+    crown = ell_mask(W, H, hx, hy - 4.6, 8.8, 4.4) & (ys < hy - 2.2)
+    peak = poly_mask(W, H, [(hx - 7, hy - 2.6), (hx + 7, hy - 2.6), (hx + 6, hy - .8), (hx - 6, hy - .8)])
+    cv.shade(crown | peak, KCAP, rad=2.4, rim='all'); cv.flat(rect_mask(W, H, hx - 1, hy - 5.4, hx + 1, hy - 3.6), BRASS[2])   # the keeper's badge
+    for sx in (-1, 1): cv.shade(ell_mask(W, H, hx + sx * 8.4, hy, 1.6, 2.6), WHITE, rad=1.2)
+
+def corin_body(cv, view, pose, tm, hx, hy, sy, hm):
+    cv.shade(poly_mask(W, H, [(CX - 3, sy - 1), (CX + 3, sy - 1), (CX + 1.5, sy + 6), (CX - 1.5, sy + 6)]) & tm, CREAM, rad=1.4)   # the jumper at the collar
+    for yy in (sy + 4, sy + 8, sy + 12):
+        for xx in (CX - 3, CX + 3): cv.put(xx, yy, BRASS[2])
+
+def corin_can(cv, view, hand, ang):
+    x, y = hand
+    cv.shade(rect_mask(W, H, x - 2.5, y + 1, x + 2.5, y + 7), CANM, rad=1.6, rim='all')
+    cv.flat(capsule_mask(W, H, x + 2, y + 2, x + 5, y - 1, .7), CANM[1]); cv.flat(ell_mask(W, H, x, y + .5, 2.0, 2.0), SKIN[2])
+
+C_CFG = base_cfg(skin=SKIN, coat=PEA, sleeve=PEA, pants=HPANTS, boots=BOOT, head_fn=corin_head, body_fn=corin_body, weapon_fn=corin_can, strike_arm=False, ink=(12, 14, 24), head_y=18, torso_w=16, hem_w=18, hem_y=42)
+
 def frame(cfg, fs, expr):
     cv, hp = draw_person(cfg, 'down', IDLE, weapon=90)
     im = cv.img(); fc = faces.face('down', expr, fs); im.alpha_composite(fc.img(), (hp[0] - 12, hp[1] - 7)); return im
 
 if __name__ == '__main__':
     out = sys.argv[2]; tiles = []
-    for cfg, fs in ((H_CFG, HFACE), (M_CFG, MFACE), (B_CFG, BFACE), (P_CFG, PFACE), (N_CFG, NFACE)):
+    for cfg, fs in ((H_CFG, HFACE), (M_CFG, MFACE), (B_CFG, BFACE), (P_CFG, PFACE), (N_CFG, NFACE), (C_CFG, CFACE)):
         tiles.append(frame(cfg, fs, 'calm')); tiles.append(frame(cfg, fs, 'blink'))
     sh = sheet(tiles, 2, W, H); sh.save(f'{out}/folk.png'); preview(sh, f'/tmp/folk/folk_preview.png', scale=5); print(sh.size)

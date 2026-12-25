@@ -11,7 +11,7 @@ Lighting the great lamp opens the gate to Bellmarket, the third district. There 
 | Action | Keyboard | Touch |
 |---|---|---|
 | Move | WASD / arrows | Drag on the left side |
-| Act (light, take, hang, lower) | E / Space | ACT |
+| Act (light, douse, fill, take, hang, lower) | E / Space | ACT |
 | Sink / rise | Q | SINK / RISE |
 | Change lantern glass (once you have rose or sea-blue glass) | G | GLASS |
 | Hood the lantern (once past the first gate) | C / H | DIM |
@@ -46,7 +46,7 @@ Credits and licences are in `LICENSES.txt`.
 
 ## Caught up with Undershade II
 
-This pixel version now has the same content as Undershade II (its own repo), drawn in its own pixel style.
+This pixel version now has the same content as Undershade II (its own repo), drawn in its own pixel style: chapters two and three, and the depth layers below. Bram, Harmon, Nell and Corin are pixel sprites in `folk.png` (drawn by `tools/townsfolk.py`), and the Lantern Warden is a Snuffer sprite carrying his pale lamp on a pole.
 
 - **Two more townsfolk with side errands:** Harmon, Hobb's apprentice at the end of Lampwick Quay (find his tinderbox past the locked wall and take it to Hobb), and Bram the barge hand on the market quay (find his brass whistle in Ostrel's garden). Each gives a piece of shade-glass for Mags and a full lantern. Bram, Harmon and Nell are pixel sprites in `folk.png`, drawn by `tools/townsfolk.py`.
 - **Story scenes:** the opening shows the town lit, then going dark lamp by lamp from the bell tower westward; the ending rings the bell six times while the camera pulls back across the relit town.
@@ -59,3 +59,23 @@ This pixel version now has the same content as Undershade II (its own repo), dra
 - **Nell**, the lighthouse keeper's daughter, gives Wick **sea-blue glass**. The glass button now goes through amber, rose and sea-blue. In the underside, changing glass only works where another colour's shadow is under Wick's feet.
 - **The three-colour crossing:** light the pier lamp (the crates' amber shadow) and the rose lamp by the net racks (the first mooring post's rose shadow). The old customs lamp across the water still burns sea-blue (the second post's shadow). The crates fill the pier, so start this side of them: the customs lamp gives them a sea-blue shadow there. Sink into it with sea-blue glass, walk under the crates and change to amber where their shadow begins, then to rose where it crosses the post's, then to sea-blue again, and rise on the lighthouse rock. Light the lighthouse to finish the chapter.
 - A harbour Snuffer walks the wharf, moths gather by the net racks, and the rain still comes. The shadow puzzle's shapes live in `js/harbour-data.js`; the crossing was checked by a search over the shadow grid that only succeeds with all three glasses.
+
+### Chapter three: the marsh
+- **After the lighthouse**, the end card offers *Chapter three: the marsh* (also in the pause menu if you kept walking). When the lighthouse turned, a small blue light answered from the salt marsh past the harbour wharf. Wick goes to see who answered.
+- **Corin**, the lighthouse keeper and Nell's father, is stranded on an islet in the reeds. He tells Wick about the Fen Light on its mound: lit, it shows the channel, so Nell can row in and fetch him.
+- **Peat lamps** burn hot and quick: about thirty seconds (a minute in gentle mode), then they go out and their shadows with them. Your lantern can light them again.
+- **The Lantern Warden** wades a drowned causeway with a pale lamp. He doesn't snuff lamps: where his light falls, shadows of every colour break, so a shadow bridge in his reach drops you back where you sank. Cross while he rests at the west end. In gentle mode he walks slower and rests longer.
+- **Three crossings:** the creels' amber shadow to the islet (peat), the drying rack's rose shadow across the channel (timed against the warden), and the windpump's amber shadow out over the water, changing to the channel lamp's sea-blue shadow where they cross, to the Fen Light's mound. Light the Fen Light to end the chapter.
+- The shapes live in `js/marsh-data.js` and the drawing in `js/marsh.js`. The three crossings were checked with a search over the shadow grid (each one works with the right glass, the warden's light breaks the rose crossing when he is near it, and none can be skipped).
+- `js/shade.js` now keeps each lamp's shadow arrays only for the cells in its reach, which saves memory now that the grid runs out to the marsh, and supports `pale` lamps that break shadows without making any.
+- Saves: the end of chapter one and two now keep your save, so Continue opens the next chapter. Continue in the marsh picks up at the landing, the islet or the east bank, whichever you reached last.
+
+### Depth: five layers on the same three chapters
+- **Smarter Snuffers** (`js/npc.js`): a warden on his round watches the lamps he keeps dark. When he sees one burning (or sees you light it), a "?" fills over his head, he walks over to put it out, then searches the shadows nearby before going back to his round. After losing you in a chase he searches the shadows where he last saw you. Sinking still hides you. Gentle mode: he notices more slowly, walks over more slowly and checks one shadow, not three.
+- **Lamp oil** (the pips beside the lantern): your oil can holds three measures (five in gentle mode). Lighting a lamp or a warden's candle takes one; peat, the damp stair lamps, the Fen Light and the lighthouse burn their own. Oil casks stand in each district, and Harmon, Hobb, Mags, Nell and Corin fill your can when you talk to them. Act on a lamp you could light yourself to **douse** it and pour its oil back: its light goes, and the shadows it broke come back. A lamp a Snuffer or the rain puts out loses its oil. For example, pinching out the lamp by the market gate leaves the quay dark enough for the barge's shadow to reach it much sooner.
+- **Mags' grinding tree**: four branches (Flame, Shadow, Hood, Eye), each a first grind for 2 glass and a deeper one for 3 that needs it. Every grind has a cost as well as a use (a longer burn glows brighter, a deep well slows your walk, the long stride splashes as you rise, a hooded flame takes a moment to light lamps, and so on). There isn't enough glass for all eight, and Mags takes a grind back for its glass if nothing is ground on top of it.
+- **The warden's round** (the harder way): each chapter has three warden's candles along one warden's beat: the north quay, the harbour wharf and the islet shore facing the drowned causeway. Light all three so they burn at once before a warden puts one out (in the marsh, the Lantern Warden's pale light chokes them as he wades past). The first time gives a piece of shade-glass in chapter one, and a full can and lantern later.
+- **Medals for every chapter**: chapter one keeps its four and adds *Warden's round*; the harbour and the marsh end cards now award *Unseen* (no alarm), *Quick wick* (under 5 and 7 minutes, half as long again in gentle mode) and *Warden's round*. The title shows your best for each chapter.
+- **A town that reacts**: townsfolk call out when you light a lamp near them, and what they tell you changes with the lamps you've lit and the errands you've done. Windows near a lit lamp wake and stay lit. Once his tinderbox is back with Hobb, Harmon moves to Lamp Square with oil for your can.
+- Saves from before keep working: an old save starts with a full can, and earlier grinds stay yours.
+- For testing, `window.__turbo = n` runs n simulation steps per drawn frame.

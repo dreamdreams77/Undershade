@@ -62,7 +62,7 @@ h1 span{color:var(--rose)}
 .btn:focus-visible,#mute:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1a0e14}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:18px;color:#d8c49a;z-index:20;background:var(--night)}
-@media (max-width:640px){#jbtn{right:86px}#pausebtn{right:48px}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:calc(14px*var(--ts,1))}#oil{left:12px}#oil>div{width:min(42vw,170px)}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
+@media (max-width:640px){#jbtn{right:86px}#pausebtn{right:48px}#goal{top:calc(max(12px,env(safe-area-inset-top)) + 34px);font-size:calc(14px*var(--ts,1))}#oil{left:12px;gap:6px}#oil>div{width:min(28vw,130px)}#can{font-size:13px}body.touch #hint{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
 body.touch #toast{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}body.touch.hasdim #toast{bottom:calc(186px + env(safe-area-inset-bottom))}
 body.touch .kb .k1,body:not(.touch) .kb .k2{display:none}
 body.title-on .hud,body.title-on #keys,body.title-on #pad,body.title-on #pausebtn,body.end-on #pausebtn,body.end-on .hud,body.end-on #pad{display:none}
@@ -95,6 +95,11 @@ body.title-on #jbtn,body.end-on #jbtn,body.cine #jbtn{display:none}
 .jr{max-height:86vh;overflow:auto}#jtabs{gap:6px;justify-content:flex-start;margin:4px 0 10px}#jtabs button{font:inherit;font-size:calc(15px*var(--ts,1));padding:6px 12px;min-height:40px;border:2px solid #3a2016;border-radius:4px;background:#fff3d6;color:var(--ink);cursor:pointer}#jtabs button.on{background:#3a2016;color:#f0d9a8}
 #jbody{display:grid;gap:6px}.je{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:7px 10px;border:2px solid #c9a774;border-radius:4px;background:#fff6e0;font-size:calc(16px*var(--ts,1));text-align:left}.je small{display:block;color:#6a4a3a;font-size:calc(14px*var(--ts,1))}.je.no{opacity:.5}.je button{font:inherit;border:0;background:none;color:#7a2a40;font-weight:700;cursor:pointer;min-height:40px}
 body.dimmed #oil i{filter:brightness(.45)}
+#can{font-size:15px;letter-spacing:1px;color:var(--ember);text-shadow:0 2px 0 #000}#can.empty{color:#c43a2e}
+#bark{left:0;top:0;max-width:min(260px,60vw);padding:6px 10px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font-size:calc(14px*var(--ts,1));line-height:1.3;opacity:0;transition:opacity .25s;will-change:transform}#bark.on{opacity:1}#bark b{display:block;font-size:calc(12px*var(--ts,1));color:#7a2a40}
+body.cine #bark,body.under #bark{display:none}
+.upbr{font-size:calc(16px*var(--ts,1));color:#7a2a40;margin:6px 0 -2px;letter-spacing:.04em}.up.deep{margin-left:18px}.up small.cost{color:#8a3a2a;font-style:italic}.up span small{display:block;font-size:calc(11px*var(--ts,1));font-weight:400}
+#shop .parch{max-height:92vh;overflow:auto}
 #lens{font-size:13px;font-weight:700;padding:1px 7px;border-radius:3px;background:#ffb060;color:var(--ink);display:none}
 #lens.rose{background:#ff6aa8}#lens.sea{background:#58c8f0}body.hasrose #lens{display:inline-block}
 body.under.rose{--paper:#f6b4ca}body.under.sea{--paper:#cfe4e8}
@@ -149,12 +154,13 @@ body.title-on #oil,body.end-on #oil,body.cine #oil,body.paused #oil{display:none
 <body class="title-on">
 <div id="load">Lighting the lamps…</div>
 <canvas id="c"></canvas>
-<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="lens">Amber</span><span id="sneak"></span><span id="glass"></span></div>
+<div class="hud" id="oil" aria-label="Lantern"><i></i><div><div id="oilfill"></div></div><span id="can" title="Oil can: measures of lamp oil">●●●</span><span id="lens">Amber</span><span id="sneak"></span><span id="glass"></span></div>
 <div class="hud" id="banner"></div>
 <div class="hud" id="cap"></div>
 <div class="hud" id="goal">Light the great lamp across the canal</div>
 <div class="hud" id="hint"></div>
 <div class="hud" id="toast"></div>
+<div class="hud" id="bark"></div>
 <button id="mute" aria-label="Sound on or off">♪</button>
 <button id="pausebtn" aria-label="Pause">II</button>
 <div id="pad"><div id="stick"><div id="knob"></div></div>
@@ -173,7 +179,7 @@ body.title-on #oil,body.end-on #oil,body.cine #oil,body.paused #oil{display:none
 <div class="card" id="pausecard"><div>
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="resume">Resume</button><button class="btn alt" id="retry">Back to last checkpoint</button><button class="btn alt" id="restart">Start over</button>
-  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="jmenu">Journal</button><button class="btn alt" id="ch2menu" hidden>Chapter two: the harbour</button><button class="btn alt" id="install" hidden>Install on this device</button><button class="btn alt" id="setmenu">Settings</button></div>
+  <button class="btn alt" id="mapbtn">Map</button><button class="btn alt" id="jmenu">Journal</button><button class="btn alt" id="ch2menu" hidden>Chapter two: the harbour</button><button class="btn alt" id="ch3menu" hidden>Chapter three: the marsh</button><button class="btn alt" id="install" hidden>Install on this device</button><button class="btn alt" id="setmenu">Settings</button></div>
   <small class="kb"><span class="k1">Move WASD · Act E · Sink and rise Q · Pause Esc</span><span class="k2">Drag on the left to walk. Act and Sink are on the right.</span></small>
 </div></div>
 <div class="card" id="setcard" role="dialog" aria-label="Settings"><div class="setwrap">
@@ -183,7 +189,7 @@ body.title-on #oil,body.end-on #oil,body.cine #oil,body.paused #oil{display:none
     <label class="set"><span>Sound effects<small>Lamps, water, footsteps and the bell.</small></span><output id="volsoundv">100%</output><input type="range" id="volsound" min="0" max="100" step="5" value="100" aria-label="Sound effects volume"></label>
     <div class="set"><span>All sound</span><button type="button" class="tog on" id="setmute">On</button></div>
     <div class="set wide"><span>Text size</span><div id="tsize" role="group" aria-label="Text size"></div></div>
-    <div class="set"><span>Gentle mode<small>Snuffers notice you more slowly, catches cost less oil, and it never rains.</small></span><button type="button" class="tog" id="gentle">Off</button></div>
+    <div class="set"><span>Gentle mode<small>Snuffers notice you more slowly, catches cost less oil, your oil can holds more, and it never rains.</small></span><button type="button" class="tog" id="gentle">Off</button></div>
     <div class="set" id="buzzrow"><span>Vibration</span><button type="button" class="tog on" id="buzz">On</button></div>
     <div class="set"><span>Picture<small>Faster is smoother on slower phones.</small></span><button type="button" class="tog on" id="quality">Sharper</button></div>
   </div>
@@ -198,7 +204,7 @@ body.title-on #oil,body.end-on #oil,body.cine #oil,body.paused #oil{display:none
   <h1>The Bell<br><span>speaks</span></h1>
   <p id="endtxt">The Bell speaks, and the town wakes window by window. The Snuffers stop, look up, and go back to lighting lamps.</p>
   <div id="stats"></div><div id="medals"></div>
-  <div class="row"><button class="btn" id="ch2btn">Chapter two: the harbour</button><button class="btn alt" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
+  <div class="row"><button class="btn" id="ch2btn">Chapter two: the harbour</button><button class="btn" id="ch3btn" hidden>Chapter three: the marsh</button><button class="btn alt" id="roam">Keep walking</button><button class="btn alt" id="again">Play again</button></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script>

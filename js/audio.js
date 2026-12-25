@@ -108,6 +108,9 @@ export class Sfx {
     if (name === 'spotted') { this.tone(880, t, .18, .08, 'square', false); this.tone(1174.7, t + .1, .3, .07, 'square', false); }
     if (name === 'glass') { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, t + i * .06, .9, .035, 'triangle')); }
     if (name === 'oil') { for (let i = 0; i < 3; i++) { const o = this.tone(220 + i * 40, t + i * .09, .12, .06, 'sine', false); o.frequency.exponentialRampToValueAtTime(420 + i * 60, t + i * .09 + .1); } }
+    if (name === 'notice') { this.tone(196, t, .5, .05, 'triangle'); this.tone(233.1, t + .14, .6, .045, 'triangle'); }
+    if (name === 'fill') { this.noise(t, .5, 700, 1.2, .14); for (let i = 0; i < 4; i++) { const o = this.tone(180 + i * 30, t + i * .11, .14, .05, 'sine', false); o.frequency.exponentialRampToValueAtTime(320 + i * 50, t + i * .11 + .12); } }
+    if (name === 'candle') { this.tone(1046.5, t, .9, .03, 'triangle'); this.tone(1568, t + .08, 1.1, .025, 'triangle'); this.noise(t, .2, 3000, 1, .05); }
     if (name === 'sus') { const o = this.tone(330, t, .5, .04, 'triangle'); o.frequency.linearRampToValueAtTime(392, t + .3); }
     if (name === 'page') { const bp = this.noise(t, .25, 4000, .6, .12); bp.frequency.exponentialRampToValueAtTime(1500, t + .2); }
     if (name === 'talk') { [659.3, 784].forEach((f, i) => this.tone(f, t + i * .08, .4, .03, 'triangle')); }

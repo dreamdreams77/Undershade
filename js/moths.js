@@ -15,9 +15,10 @@ export function makeSwarm(scene, home, n = 28, seed = 1) {
   }, { blend: THREE.NormalBlending, scale: 1 });
   S.pts.renderOrder = 7; scene.add(S.pts);
   // returns true while the swarm is on the lantern
-  S.update = (dt, t, wick, bright) => {
+  // reach: how far off a bright lantern draws them (the keen eye upgrade makes the lantern catch their eye from further)
+  S.update = (dt, t, wick, bright, reach = 1) => {
     S.pts.userData.update(t);
-    const dx = wick.x - S.c.x, dz = wick.z - S.c.z, d = Math.hypot(dx, dz), want = bright && d < 5.2 && Math.hypot(wick.x - S.home.x, wick.z - S.home.z) < 9;
+    const dx = wick.x - S.c.x, dz = wick.z - S.c.z, d = Math.hypot(dx, dz), want = bright && d < 5.2 * reach && Math.hypot(wick.x - S.home.x, wick.z - S.home.z) < 9 * Math.sqrt(reach);
     S.chase += ((want ? 1 : 0) - S.chase) * Math.min(1, dt * 3);
     const tx = want ? wick.x : S.home.x, ty = want ? wick.y + 1.05 : S.home.y + 1.5, tz = want ? wick.z : S.home.z, sp = want ? 1.55 : 1.0;
     const ex = tx - S.c.x, ey = ty - S.c.y, ez = tz - S.c.z, e = Math.hypot(ex, ey, ez);
